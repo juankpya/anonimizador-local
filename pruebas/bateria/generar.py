@@ -724,6 +724,37 @@ def generar() -> list[dict]:
          extra_ocultar=[("ETXEBERRIA GOIKOETXEA", "PERSONA"), ("XABIER", "PERSONA")],
          extra_limite=[("05 06 1990", "FECHA_NACIMIENTO")])
 
+    # ---- Vocabulario de un dominio ------------------------------------------- #
+    # Primer uso real (planes de nutricion): el reconocedor de nombres tomaba
+    # ingredientes y verbos al principio de linea por personas o lugares.
+    texto = (f"# Plan nutricional de {L['nombre']}\n\n"
+             f"Nutricionista: {J['nombre']}. Revisión: 12 de marzo.\n\n"
+             "## Desayunos\n\n"
+             "**Porridge de avena** con kéfir y canela.\n"
+             "Tostada de centeno con Hummus y Rúcula.\n"
+             "Toma 1 cucharada de semillas de chía remojadas.\n\n"
+             "## Comidas\n\n"
+             "- Wok de verduras con pollo y salsa de soja.\n"
+             "- Salmón al papillote con espinacas y parmesano.\n"
+             "- Merluza en salsa verde con Quinoa.\n"
+             "- Lentejas estofadas con Cúrcuma y Jengibre.\n"
+             "- Tofu salteado con Brócoli y sésamo.\n\n"
+             "## Salsas\n\n"
+             "Mayonesa casera sin huevo (con aquafaba).\n"
+             "Pesto de albahaca con piñones.\n"
+             "Tahini con limón.\n\n"
+             "## Notas\n\n"
+             "Evitar FODMAPs altos: cebolla, ajo y legumbres sin remojo.\n"
+             "La verdura, mejor al vapor. Calabacín y Puerro sustituyen a la cebolla.\n"
+             f"Lucía, recuerda pesar la Avena en crudo. Dudas a {J['correo']}.\n")
+    (CASOS / "42_recetario.md").write_text(texto, encoding="utf-8")
+    caso("42_recetario.md", "Plan nutricional: ingredientes y verbos en mayúscula al principio de línea",
+         texto, extra_quedar=["Porridge", "avena", "kéfir", "Hummus", "Rúcula", "Toma", "chía",
+                              "Wok", "Salmón", "papillote", "espinacas", "parmesano", "Merluza",
+                              "Quinoa", "Cúrcuma", "Jengibre", "Tofu", "Brócoli", "sésamo",
+                              "Mayonesa", "aquafaba", "Pesto", "albahaca", "Tahini", "FODMAPs",
+                              "verdura", "Calabacín", "Puerro", "Lentejas"])
+
     # ---- Controles ------------------------------------------------------------ #
     texto = ("Informe mensual de almacén\n\nEn marzo se recibieron 14 pedidos. El presupuesto de\n"
              "reposición de Tornillo M8 queda en 1.240,00 euros (Total con IVA: 1.500,40).\n"
@@ -757,6 +788,7 @@ def generar() -> list[dict]:
         c["limite"] = [{"valor": v, "tipo": t} for v, t in dict(limite).items()]
         c["deben_quedar"] = [p for p in DEBEN_QUEDAR
                              if re.search(rf"(?<!\w){re.escape(p.casefold())}(?!\w)", fuente_texto)]
+        c["deben_quedar"] += c.pop("extra_quedar", [])
 
     (CASOS / "esperado.json").write_text(json.dumps({
         "aviso": "Todos los datos de estos ficheros son ficticios.",

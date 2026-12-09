@@ -228,9 +228,12 @@ qué se ha sustituido y qué no; si algo importante se escapa, añádelo a
 
 Ten en cuenta también:
 
-- **Exceso de celo:** alguna palabra normal puede sustituirse («Correo» como
-  persona, una fecha como teléfono). Cualquier número de nueve cifras que
-  empiece por 6, 7, 8 o 9 se trata como teléfono.
+- **Exceso de celo:** alguna palabra normal puede sustituirse (una fecha como
+  teléfono). Cualquier número de nueve cifras que empiece por 6, 7, 8 o 9 se
+  trata como teléfono. Las palabras comunes con mayúscula (ingredientes,
+  verbos al principio de línea) ya no se toman por nombres; a cambio, un
+  nombre de pila que también es palabra común («Luz», «Paz») escrito suelto
+  puede quedar visible. Si te importa, añádelo a `terminos`.
 - **Erratas del OCR:** en fotos borrosas, torcidas o manuscritas, el OCR puede
   leer mal un dato; si lo deforma, quizá no se reconozca.
 

@@ -14,7 +14,7 @@ en tu pantalla**, de modo que tú lees «María Fernández» y Claude solo ha vi
 > **¿Solo quieres usarlo?** Empieza por la [guía de uso](GUIA.md): instalación
 > paso a paso, uso diario y problemas frecuentes.
 
-> **Estado: versión 0.6, alfa.** La detección es probabilística: reduce mucho
+> **Estado: versión 0.7, alfa.** La detección es probabilística: reduce mucho
 > la exposición de datos personales, pero **no garantiza** que no se escape
 > ninguno. Lee el apartado [Límites](#límites) antes de usarlo con datos reales.
 
@@ -252,7 +252,14 @@ Léelos: un plugin de Claude Code no puede cerrar todas las vías.
 - **La detección falla a veces.** Se le escapan datos (sobre todo nombres poco
   comunes, fechas de nacimiento, direcciones y códigos internos) y a veces
   sustituye palabras normales. Revisa los informes de detección y usa
-  `terminos` y `permitidos`. Para los teléfonos españoles basta con que haya
+  `terminos` y `permitidos`. Desde la 0.7, una supuesta persona o lugar cuyas
+  palabras son vocabulario común («Avena», «Wok», «Cúrcuma y Jengibre») no se
+  sustituye: el modelo de lenguaje las ve más en minúscula que con mayúscula,
+  al revés que los nombres. El coste: un nombre de pila que también es palabra
+  común («Luz», «Paz», «Soledad») escrito suelto se queda visible, salvo que
+  vaya tras «Sr.»/«Sra.» o forme parte de un nombre completo ya conocido. Los
+  mapas anteriores dejan de sustituir esas palabras, pero las conservan para
+  poder revelar lo ya escrito. Para los teléfonos españoles basta con que haya
   nueve cifras seguidas que empiecen por 6, 7, 8 o 9, así que una referencia
   o un importe con esa forma también se sustituirá. La
   [batería de fugas](#batería-de-fugas) mide todo esto con documentos de prueba.

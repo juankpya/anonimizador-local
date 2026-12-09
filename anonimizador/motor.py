@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from .mapa import LONGITUD_MINIMA, Mapa
+from .mapa import LONGITUD_MINIMA, Mapa, clave
 
 LETRAS_NIF = "TRWAGMYFPDXBNJZSQVHLCKE"
 
@@ -125,6 +125,15 @@ _OTRAS_ETIQUETAS = {
     "SOCIO", "EQUIPO", "NACIMENTO", "LUOGO", "DATA",
 }
 
+# Tratamientos y tipos de via que convierten en dato lo que venga detras
+# ("Sra. Paz", "Calle del Almendro"), aunque sea una palabra comun.
+_VIAS = (r"(?:calle|c/|avenida|avda|av|plaza|pza|paseo|camino|carretera|ronda|travesía"
+         r"|travesia|urbanización|urbanizacion|urb|barrio|glorieta|pasaje|callejón|callejon)\.?")
+_TRATAMIENTO = re.compile(
+    r"(?i)(?:\b(?:sr|sra|srta|dr|dra|don|doña|dña|d\.ª)\.?\s+"
+    rf"|\b{_VIAS}(?:\s+(?:de|del|de la|de los|de las|la|las|los|el))?\s+)$")
+_VIA_DENTRO = re.compile(rf"(?i)^{_VIAS}(?:\s|$)")
+
 # Zona de lectura mecanica (MRZ) de pasaportes y documentos de identidad.
 _MRZ = re.compile(r"^[A-Z0-9<]{28,44}$")
 
@@ -144,6 +153,90 @@ class Detector:
             for t in cfg.get("terminos", []) if t.strip()
         ]
         self.detecciones: list[dict] = []
+        self.vectores = self._vectores()
+        self._comunes: dict[str, bool] = {}
+        self._olvidar_comunes()
+
+    def _olvidar_comunes(self) -> None:
+        """Mapas anteriores a la 0.7 guardan como persona o lugar palabras
+        comunes ("Avena", "Wok"), y el mapa las sustituye en TODOS los textos
+        del proyecto. Se dejan de sustituir: se quitan sus claves y se
+        conserva el valor real, para poder seguir revelando los textos ya
+        generados con ese identificador."""
+        if self.vectores is None:
+            return
+        por_pseudo: dict[str, list[str]] = {}
+        for k, pseudo in self.mapa.claves.items():
+            por_pseudo.setdefault(pseudo, []).append(k)
+        for pseudo, claves in por_pseudo.items():
+            real = self.mapa.reales.get(pseudo, "")
+            if self.mapa.tipos.get(pseudo) not in _TIPOS_NER or not real:
+                continue
+            palabras = [p for p in re.split(r"[\s\-]+", real) if p.strip(_BORDES)]
+            if (not palabras or not all(self._palabra_comun(p) for p in palabras)
+                    or _VIA_DENTRO.match(real.strip(_BORDES))
+                    or re.match(r"(?i)(sr|sra|srta|dr|dra|don|doña|dña)\b", real.strip(_BORDES))):
+                continue
+            otras = {w for k, p in self.mapa.claves.items()
+                     if p != pseudo and self.mapa.tipos.get(p) == "PERSON" and " " in k
+                     for w in k.split()}
+            if any(clave(p.strip(_BORDES)) in otras for p in palabras):
+                continue
+            for k in claves:
+                del self.mapa.claves[k]
+            self.mapa._patron_sustituir = None
+
+    def _vectores(self):
+        """Tabla de vectores del modelo de spaCy, cuyas filas van ordenadas por
+        frecuencia. None si el modelo no tiene (los pequenos)."""
+        try:
+            nlp = self.analizador.nlp_engine.nlp[self.idioma]
+            vectores = nlp.vocab.vectors
+            return (nlp.vocab.strings, vectores) if vectores.shape[0] else None
+        except (AttributeError, KeyError, TypeError):
+            return None
+
+    def _palabra_comun(self, palabra: str) -> bool:
+        """Si una palabra es vocabulario comun y no un nombre propio: en el
+        corpus del modelo aparece mas en minuscula ("avena", "toma") que con
+        mayuscula inicial. Con los nombres y apellidos pasa al reves ("Lucia",
+        "Lopez"). Una palabra que el modelo no conoce cuenta como nombre."""
+        palabra = palabra.strip(_BORDES + "'’-")
+        if not palabra or not palabra.isalpha():
+            return False
+        minus = palabra.casefold()
+        if minus not in self._comunes:
+            cadenas, vectores = self.vectores
+
+            def fila(forma: str) -> int | None:
+                try:
+                    return vectores.find(key=cadenas.add(forma))
+                except KeyError:
+                    return None
+
+            minuscula, mayuscula = fila(minus), fila(minus[:1].upper() + minus[1:])
+            minuscula = None if minuscula is None or minuscula < 0 else minuscula
+            mayuscula = None if mayuscula is None or mayuscula < 0 else mayuscula
+            self._comunes[minus] = minuscula is not None and (mayuscula is None
+                                                             or minuscula < mayuscula)
+        return self._comunes[minus]
+
+    def _vocabulario_comun(self, linea: str, inicio: int, literal: str) -> bool:
+        """Si una supuesta persona o lugar del reconocedor estadistico es en
+        realidad vocabulario comun ("Porridge", "Curcuma y Jengibre", "Dudas").
+        Se conserva como dato si va tras un tratamiento ("Sra. Paz") o si sus
+        palabras forman parte de un nombre ya registrado ("Luz" de "Luz Marin")."""
+        if self.vectores is None:
+            return False
+        palabras = [p for p in re.split(r"[\s\-]+", literal) if p.strip(_BORDES)]
+        if not palabras or not all(self._palabra_comun(p) for p in palabras):
+            return False
+        if _TRATAMIENTO.search(linea[:inicio]) or _VIA_DENTRO.match(literal.strip(_BORDES)):
+            return False
+        conocidas = {w for k, pseudo in self.mapa.claves.items()
+                     if self.mapa.tipos.get(pseudo) == "PERSON" and " " in k
+                     for w in k.split()}
+        return not any(clave(p.strip(_BORDES)) in conocidas for p in palabras)
 
     def observar(self, texto: str, procedencia: str = "cuerpo") -> None:
         """Se analiza LINEA A LINEA a proposito: con el bloque entero el
@@ -177,6 +270,11 @@ class Detector:
         # persona o un lugar. Una etiqueta no es un dato.
         if len(literal.split()) == 1 and linea[r.end:].lstrip(" *_").startswith(":"):
             return
+        # Vocabulario comun ("# Plan de", "Porridge"): fuera antes de alargarlo,
+        # o "Plan de" + " Lucia" taparia el principio de "Lucia Martin Sanz"
+        # y dejaria los apellidos a la vista.
+        if self._vocabulario_comun(linea, r.start, literal):
+            return
         if r.entity_type == "PERSON":
             # El reconocedor a veces se deja el ultimo apellido.
             extra = _APELLIDO_MAS.match(linea[r.end:])
@@ -201,7 +299,7 @@ class Detector:
             if (len(piezas) > 1 and i == len(piezas) - 1 and len(pieza.split()) == 1
                     and linea[r.end:].lstrip(" *_").startswith(":")):
                 continue
-            if pieza:
+            if pieza and not self._vocabulario_comun(linea, r.start, pieza):
                 self._registrar(pieza, r.entity_type, r.score, procedencia)
 
     def _formularios(self, lineas: list[str], procedencia: str) -> None:

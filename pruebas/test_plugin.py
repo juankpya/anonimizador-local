@@ -294,6 +294,22 @@ class B_Lectura(Base):
         self.assertIn("1.240,00", texto)
         self.assertIn("NOMBRE", texto)          # la etiqueta se queda
 
+    def test_97_vocabulario_comun(self):
+        """Exceso de celo del primer uso real (planes de nutricion): ingredientes
+        y verbos con mayuscula no son personas ni lugares. Los nombres, si."""
+        (self.proyecto / "originales" / "recetas.md").write_text(
+            "# Plan de Lucía Martín Sanz\n\n**Porridge de avena** con kéfir.\n"
+            "- Wok de verduras con pollo.\n- Lentejas con Cúrcuma y Jengibre.\n"
+            "Mayonesa casera. Toma 1 cucharada de chía.\n"
+            "La Sra. Paz Robles revisa el plan.\n"
+            "Lucía, recuerda pesar la Avena en crudo.\n", encoding="utf-8")
+        _, texto = self.leer("originales", "recetas.md")
+        for palabra in ("Porridge", "avena", "Wok", "Cúrcuma", "Jengibre", "Mayonesa",
+                        "Toma", "Avena", "Lentejas"):
+            self.assertIn(palabra, texto)
+        for dato in ("Lucía", "Martín", "Sanz", "Paz Robles"):
+            self.assertNotIn(dato, texto)
+
     def test_96_ocr_imagen_girada(self):
         from PIL import Image
         imagen = Image.open(self.proyecto / "contrato_foto.png").rotate(90, expand=True)
@@ -463,6 +479,42 @@ class D_ServidorMCP(Base):
         self.assertFalse(error, texto)
         self.assertIn("Identificadores en el mapa", texto)
         self.sin_fugas(texto)
+
+
+@unittest.skipUnless(ENTORNO and Path(sys.executable).resolve() == Path(ENTORNO).resolve()
+                     or __import__("importlib").util.find_spec("presidio_analyzer"),
+                     "ejecuta las pruebas con el Python del entorno para probar el detector")
+class G_MapaAntiguo(unittest.TestCase):
+    """Un mapa de antes de la 0.7 con palabras comunes registradas como
+    personas: dejan de sustituirse, pero se pueden seguir revelando."""
+
+    def test_olvida_palabras_comunes(self):
+        from anonimizador import config as cfg_mod
+        from anonimizador.mapa import Mapa
+        from anonimizador.motor import Detector, crear_analizador
+        tmp = Path(tempfile.mkdtemp(prefix="anonimizador-mapa-"))
+        anterior = os.environ.get("ANONIMIZADOR_HOME")
+        os.environ["ANONIMIZADOR_HOME"] = str(tmp / "home")
+        try:
+            mapa = Mapa(tmp / "proyecto")
+            ids = {t: mapa.registrar(t, "PERSON") for t in
+                   ("Avena", "Wok", "Cúrcuma y Jengibre", "Lucía Martín", "Luz Marín", "Luz")}
+            ids["Calle del Almendro"] = mapa.registrar("Calle del Almendro", "LOCATION")
+            cfg = cfg_mod.cargar(str(tmp))
+            Detector(crear_analizador("es", cfg["modelo"]), mapa, cfg)
+            texto = mapa.sustituir("Avena, Wok, Cúrcuma y Jengibre; Lucía Martín; Luz; "
+                                   "Calle del Almendro")
+            for comun in ("Avena", "Wok", "Cúrcuma y Jengibre"):
+                self.assertIn(comun, texto)
+                self.assertEqual(mapa.revelar(ids[comun])[0], comun)  # se sigue revelando
+            for dato in ("Lucía Martín", "Luz", "Calle del Almendro"):
+                self.assertNotIn(dato, texto)
+        finally:
+            if anterior is None:
+                os.environ.pop("ANONIMIZADOR_HOME", None)
+            else:
+                os.environ["ANONIMIZADOR_HOME"] = anterior
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 def _python_sin_motor() -> str | None:
