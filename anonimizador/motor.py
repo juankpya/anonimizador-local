@@ -134,6 +134,15 @@ _TRATAMIENTO = re.compile(
     rf"|\b{_VIAS}(?:\s+(?:de|del|de la|de los|de las|la|las|los|el))?\s+)$")
 _VIA_DENTRO = re.compile(rf"(?i)^{_VIAS}(?:\s|$)")
 
+# Palabras de enlace dentro de un nombre: no identifican a nadie.
+_CONECTORES = {"de", "del", "la", "las", "los", "el", "y", "e", "i", "con", "al", "a",
+               "en", "sin", "por", "para", "o", "u", "da", "das", "do", "dos", "di", "van", "von"}
+
+# Siglas con terminacion en minuscula ("FODMAPs", "ONGs"): no son nombres
+# aunque el modelo no las conozca. Los apellidos con mayuscula interior
+# ("McDonald", "DeLuca") no encajan: llevan minuscula entre las mayusculas.
+_SIGLA = re.compile(r"[A-ZÁÉÍÓÚÑ]{2,}[a-záéíóúñ]{1,2}")
+
 # Zona de lectura mecanica (MRZ) de pasaportes y documentos de identidad.
 _MRZ = re.compile(r"^[A-Z0-9<]{28,44}$")
 
@@ -177,10 +186,8 @@ class Detector:
                     or _VIA_DENTRO.match(real.strip(_BORDES))
                     or re.match(r"(?i)(sr|sra|srta|dr|dra|don|doña|dña)\b", real.strip(_BORDES))):
                 continue
-            otras = {w for k, p in self.mapa.claves.items()
-                     if p != pseudo and self.mapa.tipos.get(p) == "PERSON" and " " in k
-                     for w in k.split()}
-            if any(clave(p.strip(_BORDES)) in otras for p in palabras):
+            conocidos = self._nombres_conocidos(excluir=pseudo)
+            if any(clave(p.strip(_BORDES)) in conocidos for p in palabras):
                 continue
             for k in claves:
                 del self.mapa.claves[k]
@@ -204,6 +211,8 @@ class Detector:
         palabra = palabra.strip(_BORDES + "'’-")
         if not palabra or not palabra.isalpha():
             return False
+        if _SIGLA.fullmatch(palabra):
+            return True
         minus = palabra.casefold()
         if minus not in self._comunes:
             cadenas, vectores = self.vectores
@@ -233,10 +242,29 @@ class Detector:
             return False
         if _TRATAMIENTO.search(linea[:inicio]) or _VIA_DENTRO.match(literal.strip(_BORDES)):
             return False
-        conocidas = {w for k, pseudo in self.mapa.claves.items()
-                     if self.mapa.tipos.get(pseudo) == "PERSON" and " " in k
-                     for w in k.split()}
+        conocidas = self._nombres_conocidos()
         return not any(clave(p.strip(_BORDES)) in conocidas for p in palabras)
+
+    def _nombres_conocidos(self, excluir: str | None = None) -> set[str]:
+        """Palabras (en forma canonica) de los nombres completos ya
+        registrados: "luz" y "marin" de "Luz Marin". Sin conectores ("y",
+        "de"), que no identifican a nadie, ni entradas que son todo
+        vocabulario comun (un "Curcuma y Jengibre" antiguo no protege nada)."""
+        salida: set[str] = set()
+        for k, pseudo in self.mapa.claves.items():
+            if pseudo == excluir or self.mapa.tipos.get(pseudo) != "PERSON" or " " not in k:
+                continue
+            real = self.mapa.reales.get(pseudo, k)
+            palabras = [p.strip(_BORDES) for p in re.split(r"[\s\-]+", real) if p.strip(_BORDES)]
+            if all(self._palabra_comun(p) for p in palabras):
+                continue
+            # Una palabra comun escrita en minuscula no es parte del nombre:
+            # "calabacin" en "Ana Gil calabacin" (entidad alargada de mas).
+            # Con mayuscula si lo es: "Luz" en "Luz Marin".
+            salida.update(clave(p) for p in palabras
+                          if clave(p) not in _CONECTORES
+                          and (p[:1].isupper() or not self._palabra_comun(p)))
+        return salida
 
     def observar(self, texto: str, procedencia: str = "cuerpo") -> None:
         """Se analiza LINEA A LINEA a proposito: con el bloque entero el

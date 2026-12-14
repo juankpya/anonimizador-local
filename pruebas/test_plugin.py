@@ -497,14 +497,21 @@ class G_MapaAntiguo(unittest.TestCase):
         os.environ["ANONIMIZADOR_HOME"] = str(tmp / "home")
         try:
             mapa = Mapa(tmp / "proyecto")
+            # "Juan y Ana Pérez" lleva el conector "y": no debe proteger a
+            # "Calabacín y Puerro" (fallo visto en el mapa real de Desktop).
             ids = {t: mapa.registrar(t, "PERSON") for t in
-                   ("Avena", "Wok", "Cúrcuma y Jengibre", "Lucía Martín", "Luz Marín", "Luz")}
-            ids["Calle del Almendro"] = mapa.registrar("Calle del Almendro", "LOCATION")
+                   ("Avena", "Wok", "Cúrcuma y Jengibre", "Lucía Martín", "Luz Marín", "Luz",
+                    "Juan y Ana Pérez", "McDonald", "Ana Gil calabacín", "ana gil calabacín")}
+            for t in ("Calle del Almendro", "Calabacín y Puerro", "FODMAPs"):
+                ids[t] = mapa.registrar(t, "LOCATION")
             cfg = cfg_mod.cargar(str(tmp))
             Detector(crear_analizador("es", cfg["modelo"]), mapa, cfg)
             texto = mapa.sustituir("Avena, Wok, Cúrcuma y Jengibre; Lucía Martín; Luz; "
-                                   "Calle del Almendro")
-            for comun in ("Avena", "Wok", "Cúrcuma y Jengibre"):
+                                   "Calle del Almendro; Calabacín y Puerro; FODMAPs; "
+                                   "Juan y Ana Pérez; McDonald")
+            for dato in ("Juan y Ana Pérez", "McDonald"):
+                self.assertNotIn(dato, texto)
+            for comun in ("Avena", "Wok", "Cúrcuma y Jengibre", "Calabacín y Puerro", "FODMAPs"):
                 self.assertIn(comun, texto)
                 self.assertEqual(mapa.revelar(ids[comun])[0], comun)  # se sigue revelando
             for dato in ("Lucía Martín", "Luz", "Calle del Almendro"):
