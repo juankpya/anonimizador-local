@@ -146,6 +146,25 @@ _SIGLA = re.compile(r"[A-ZÁÉÍÓÚÑ]{2,}[a-záéíóúñ]{1,2}")
 # Zona de lectura mecanica (MRZ) de pasaportes y documentos de identidad.
 _MRZ = re.compile(r"^[A-Z0-9<]{28,44}$")
 
+# Fechas completas (dia, mes y anio). Solo se sustituyen las de nacimiento:
+# las de visitas, planes o facturas son utiles para trabajar y no identifican.
+_MESES = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6,
+          "julio": 7, "agosto": 8, "septiembre": 9, "setiembre": 9, "octubre": 10,
+          "noviembre": 11, "diciembre": 12}
+_FECHA = re.compile(
+    r"(?<![\d/.\-])(?:"
+    r"(?P<d>\d{1,2})\s?(?P<s>[/.\-])\s?(?P<m>\d{1,2})\s?(?P=s)\s?(?P<a>\d{4}|\d{2})"
+    r"|(?P<a2>\d{4})-(?P<m2>\d{1,2})-(?P<d2>\d{1,2})"
+    r"|(?P<d3>\d{1,2})\s+de\s+(?P<m3>" + "|".join(_MESES) + r")\s+(?:de|del)\s+(?P<a3>\d{4})"
+    r")(?!\d)(?![/.\-]\d)", re.IGNORECASE)
+# Contexto de nacimiento en la misma linea o en las dos anteriores (la
+# cabecera de una tabla).
+_NACIMIENTO = re.compile(r"(?i)nacim|\bnaci[dó]|\bf(?:ec(?:ha)?)?\.?\s?(?:de\s)?nac\b|\bnac\.|\bdob\b"
+                         r"|birth|\bborn\b|cumpleaños")
+# Sin contexto, una fecha de hace tantos anios o mas es casi siempre de
+# nacimiento (en el primer uso real iba sola bajo el nombre del paciente).
+ANIOS_NACIMIENTO = 14
+
 
 class Detector:
     """Analiza texto y registra lo que encuentra en el mapa del proyecto."""
@@ -288,6 +307,7 @@ class Detector:
                     self._registrar(m.group(0), "TERMINO_PROPIO", 1.0, procedencia)
         self._formularios(lineas, procedencia)
         self._mrz(lineas, procedencia)
+        self._fechas_nacimiento(lineas, procedencia)
 
     # -- nombres -------------------------------------------------------------- #
 
@@ -362,6 +382,38 @@ class Detector:
             else:
                 # Lineas con numero de documento, fechas y nacionalidad.
                 self._registrar(compacta.rstrip("<"), "MRZ", 0.9, procedencia)
+
+    def _fechas_nacimiento(self, lineas: list[str], procedencia: str) -> None:
+        """Fechas de nacimiento: con contexto ("Fecha de nacimiento", "nacida
+        el") o, sin el, si son de hace ANIOS_NACIMIENTO anios o mas. Coste: una
+        fecha antigua de otro tipo (la de una escritura) tambien se sustituye."""
+        import datetime
+        hoy = datetime.date.today()
+        previas: list[str] = []
+        for linea in lineas:
+            for m in _FECHA.finditer(linea):
+                dia = m.group("d") or m.group("d2") or m.group("d3")
+                mes = m.group("m") or m.group("m2") or _MESES.get((m.group("m3") or "").lower())
+                anio = m.group("a") or m.group("a2") or m.group("a3")
+                anio_n = int(anio)
+                if len(anio) == 2:
+                    anio_n += 1900 if anio_n > hoy.year % 100 else 2000
+                try:
+                    fecha = datetime.date(anio_n, int(mes), int(dia))
+                except ValueError:
+                    continue
+                if fecha > hoy or fecha.year < 1900:
+                    continue
+                antes = linea[:m.start()]
+                # Con etiqueta propia ("Fecha de visita: ...") no cuenta la
+                # linea anterior, aunque sea "Fecha de nacimiento: ...".
+                propia = re.search(r"[^\W\d_]{3,}\s*\**\s*:", antes)
+                contexto = _NACIMIENTO.search(antes) or (
+                    not propia and any(_NACIMIENTO.search(p) for p in previas))
+                if contexto or fecha.year <= hoy.year - ANIOS_NACIMIENTO:
+                    self._registrar(m.group(0), "DATE_TIME", 0.6, procedencia)
+            if linea.strip():
+                previas = (previas + [linea])[-2:]
 
     # -- registro ------------------------------------------------------------- #
 

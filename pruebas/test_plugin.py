@@ -354,6 +354,25 @@ class B_Lectura(Base):
         for dato in ("Lucía", "Martín", "Sanz", "Paz Robles"):
             self.assertNotIn(dato, texto)
 
+    def test_98_fechas_de_nacimiento_y_telefono(self):
+        """Primer uso real (informes de nutricion): la fecha de nacimiento iba
+        sola bajo el encabezado, sin etiqueta, y un telefono con un parentesis
+        suelto. Las fechas de visita y de plan deben seguir visibles."""
+        (self.proyecto / "originales" / "informe.md").write_text(
+            "Informe de visita del 10/02/2026\n\n# Informe - Lucía Martín Sanz\n\n"
+            "14/03/1986\n\nContacto: (611 23 45 67\n"
+            "Fecha de nacimiento: 2 de mayo de 2015\n"
+            "Fecha de visita: 21/04/2025\n"
+            "| Nombre | F. nac. |\n|---|---|\n| Hijo | 05-09-2018 |\n"
+            "Próxima revisión el 2026-03-10. Hermano nacido el 7.6.19.\n", encoding="utf-8")
+        _, texto = self.leer("originales", "informe.md")
+        for dato in ("14/03/1986", "2 de mayo de 2015", "05-09-2018", "7.6.19", "611 23 45 67"):
+            self.assertNotIn(dato, texto)
+        for fecha in ("10/02/2026", "21/04/2025", "2026-03-10"):
+            self.assertIn(fecha, texto)
+        self.assertIn("FECHA_", texto)
+        self.assertIn("TELEFONO_", texto)
+
     def test_96_ocr_imagen_girada(self):
         from PIL import Image
         imagen = Image.open(self.proyecto / "contrato_foto.png").rotate(90, expand=True)

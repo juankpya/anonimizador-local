@@ -23,8 +23,7 @@ final. La tabla que une cada identificador con su dato real se guarda solo en
 tu equipo (`~/.anonimizador`).
 
 > **Importante.** Reduce mucho el riesgo, pero no es infalible: algún dato
-> puede escaparse, sobre todo nombres poco comunes, direcciones y fechas de
-> nacimiento. Lee [Lo que no debes hacer](#lo-que-no-debes-hacer) antes de
+> puede escaparse, sobre todo nombres poco comunes y direcciones. Lee [Lo que no debes hacer](#lo-que-no-debes-hacer) antes de
 > usarlo con datos reales.
 
 ## ¿Claude Code o Claude Desktop?
@@ -238,6 +237,10 @@ Ten en cuenta también:
   verbos al principio de línea) ya no se toman por nombres; a cambio, un
   nombre de pila que también es palabra común («Luz», «Paz») escrito suelto
   puede quedar visible. Si te importa, añádelo a `terminos`.
+- **Fechas:** las de nacimiento se sustituyen (con etiqueta, o sin ella si son
+  de hace 14 años o más); las recientes, como las de visitas o facturas, se
+  quedan. Por eso una fecha antigua de otro tipo también se sustituye, y la de
+  nacimiento de un niño sin etiqueta puede escaparse.
 - **Erratas del OCR:** en fotos borrosas, torcidas o manuscritas, el OCR puede
   leer mal un dato; si lo deforma, quizá no se reconozca.
 
