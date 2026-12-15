@@ -14,7 +14,7 @@ en tu pantalla**, de modo que tú lees «María Fernández» y Claude solo ha vi
 > **¿Solo quieres usarlo?** Empieza por la [guía de uso](GUIA.md): instalación
 > paso a paso, uso diario y problemas frecuentes.
 
-> **Estado: versión 0.7, alfa.** La detección es probabilística: reduce mucho
+> **Estado: versión 0.8, alfa.** La detección es probabilística: reduce mucho
 > la exposición de datos personales, pero **no garantiza** que no se escape
 > ninguno. Lee el apartado [Límites](#límites) antes de usarlo con datos reales.
 
@@ -74,6 +74,9 @@ Resume contrato.docx y dime qué plazos tiene
 
   Crea `informe.revelado.md`, que Claude no puede leer.
 - `/anonimizador:estado` muestra la configuración y cuántos datos hay en el mapa.
+- Para saber qué hay en una carpeta protegida, Claude usa
+  `anonimizar.py --listar`, que muestra los nombres de fichero con
+  identificadores (`Plan_PERSONA_1.docx`). Glob sobre esas carpetas se deniega.
 
 ### Cuando el plugin detiene un mensaje
 
@@ -274,8 +277,19 @@ Léelos: un plugin de Claude Code no puede cerrar todas las vías.
   versión 2.1.284). El plugin busca el marcador `[Image #N]` que deja la
   terminal al pegar una imagen, sin garantía de que aparezca. **No adjuntes
   capturas ni fotos de documentos con datos personales.**
-- **Los nombres de fichero no se anonimizan.** Si un fichero se llama
-  `Contrato Juan Pérez.docx`, Claude ve ese nombre.
+- **Nombres de fichero: protegidos solo en parte.** Desde la 0.8, los datos de
+  los nombres se sustituyen aunque vayan unidos por `_`, `-` o mayúsculas
+  pegadas (`Plan_Juan_Perez_2024.docx` → `Plan_PERSONA_1_2024.docx`), y el
+  detector también busca en los nombres datos que aún no conoce. Esto se
+  aplica en `listar_carpeta` (Claude Desktop), en `anonimizar.py --listar` y en
+  las copias de `anonimizar.py`. En Claude Code, Glob sobre una carpeta
+  protegida se deniega y Claude usa `--listar`; Read y `--preparar` aceptan el
+  nombre con identificadores. Pero **fuera de las carpetas protegidas, Glob,
+  `ls` o `dir` muestran los nombres reales**, y una ruta que escribas tú en el
+  mensaje viaja tal cual (el plugin te avisa si contiene un nombre ya
+  conocido). Un nombre de pila suelto («Informe Lucía») o una fecha en el
+  nombre pueden escaparse. Guarda los documentos de clientes en una carpeta
+  protegida.
 - **El OCR comete erratas, y una errata es una fuga posible.** Si lee
   `1234567BZ` donde ponía `12345678Z`, el detector ya no lo reconoce como NIF y
   pasa sin anonimizar. Ocurre sobre todo con fotos torcidas, borrosas, de baja

@@ -36,7 +36,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent
 sys.path.insert(0, str(RAIZ))
 
-from anonimizador import __version__, config  # noqa: E402
+from anonimizador import __version__, config, nombres  # noqa: E402
 from anonimizador.mapa import Mapa, hay_mapa  # noqa: E402
 
 VERSIONES_MCP = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
@@ -298,10 +298,10 @@ class Servidor:
     def mapa(self) -> Mapa | None:
         return Mapa(self.proyecto) if hay_mapa(self.proyecto) else None
 
-    def ocultar(self, texto: str) -> str:
-        """Sustituye los datos ya conocidos (p. ej. en nombres de fichero)."""
-        mapa = self.mapa()
-        return mapa.sustituir(texto) if mapa else texto
+    def ocultar(self, ruta: str) -> str:
+        """Ruta o nombre de fichero con los datos ya conocidos sustituidos,
+        tambien cuando van unidos por "_" o "-" ("Plan_Juan_Perez.docx")."""
+        return nombres.ocultar_ruta(ruta, self.mapa())
 
     def permitida(self, ruta: str) -> bool:
         return any(config.dentro_de(ruta, c) for c in self.carpetas)
@@ -315,6 +315,14 @@ class Servidor:
         candidatas = [ruta.strip()]
         mapa = self.mapa()
         if mapa:
+            base = os.path.expanduser(candidatas[0])
+            if not os.path.isabs(base) and self.actual is not None:
+                base = os.path.join(self.actual, base)
+            # El nombre tal como lo muestra listar_carpeta: se busca en la
+            # carpeta el fichero real cuyo nombre oculto coincide.
+            real = nombres.resolver(base, mapa)
+            if real:
+                candidatas.append(real)
             revelada, cambios = mapa.revelar(candidatas[0])
             if cambios:
                 candidatas.append(revelada)
@@ -390,21 +398,17 @@ class Servidor:
         carpeta = self.resolver(ruta) if ruta else self.actual
         if not os.path.isdir(carpeta):
             raise Rechazo("Eso no es una carpeta.")
-        lineas = []
-        for entrada in sorted(os.scandir(carpeta), key=lambda e: e.name.lower()):
-            nombre = entrada.name
-            minus = nombre.lower()
-            if ".revelado." in minus or minus == config.NOMBRE_CONFIG_PROYECTO:
-                continue
-            if entrada.is_dir():
-                lineas.append(self.ocultar(nombre) + "/")
-            else:
-                lineas.append(f"{self.ocultar(nombre)}  ({entrada.stat().st_size // 1024 + 1} KB)")
-        if not lineas:
+        # Los nombres pasan por el detector (hace falta el motor): un nombre
+        # con datos de un documento aun no leido tambien sale oculto.
+        tuberia = self.motor()
+        entradas = tuberia.listar(self.proyecto, carpeta, self.cfg())
+        if not entradas:
             return "(carpeta vacia)"
-        return ("Los datos personales ya conocidos aparecen como identificadores "
-                "tambien en los nombres; usa el nombre tal como se muestra.\n"
-                + "\n".join(lineas))
+        lineas = [visible if real.is_dir() else
+                  f"{visible}  ({real.stat().st_size // 1024 + 1} KB)"
+                  for real, visible in entradas]
+        return ("Los datos personales de los nombres aparecen como identificadores; "
+                "usa el nombre tal como se muestra.\n" + "\n".join(lineas))
 
     def _destino_revelado(self, ruta: str, sufijo_defecto: str = ".md") -> tuple[Path, str]:
         """(ruta real del fichero .revelado, nombre a mostrar a Claude)."""

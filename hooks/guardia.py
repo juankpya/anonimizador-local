@@ -30,7 +30,8 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
-from anonimizador import cache, config  # noqa: E402
+from anonimizador import cache, config, nombres  # noqa: E402
+from anonimizador.mapa import Mapa, hay_mapa  # noqa: E402
 
 EVENTO = "PreToolUse"
 SEPARADORES = re.compile(r"[;&|`\n]|\$\(")
@@ -94,6 +95,9 @@ def tratar_lectura(entrada: dict, proyecto: str, cwd: str, cfg: dict) -> None:
     if not ruta:
         sys.exit(0)
     ruta = absoluta(ruta, cwd)
+    if not os.path.exists(ruta) and hay_mapa(proyecto):
+        # Nombre tal como lo muestra --listar ("Plan_PERSONA_1.docx").
+        ruta = nombres.resolver(ruta, Mapa(proyecto)) or ruta
     veredicto = config.clasificar(ruta, proyecto, cfg)
 
     if veredicto == config.LIBRE:
@@ -204,6 +208,56 @@ def tratar_busqueda(entrada: dict, proyecto: str, cwd: str, cfg: dict) -> None:
 
 
 # --------------------------------------------------------------------------- #
+# Glob: devuelve nombres de fichero, y los nombres llevan datos personales
+# --------------------------------------------------------------------------- #
+
+_COMODIN = re.compile(r"[*?\[{]")
+
+
+def alcanza(raiz: str, patron: str, carpeta: str) -> bool:
+    """Si el patron de Glob, buscado desde 'raiz', puede devolver ficheros de
+    'carpeta'. Por exceso: ante la duda, si."""
+    m = _COMODIN.search(patron)
+    if m is None:
+        prefijo, comodines = patron, ""
+    else:
+        corte = max(patron.rfind("/", 0, m.start()), patron.rfind("\\", 0, m.start())) + 1
+        prefijo, comodines = patron[:corte], patron[corte:]
+    base = os.path.normpath(absoluta(prefijo, raiz) if prefijo else raiz)
+    if config.dentro_de(base, carpeta):
+        return True
+    if not config.dentro_de(carpeta, base):
+        return False
+    resto = [p for p in re.split(r"[\\/]+", comodines) if p]
+    if not resto or any("**" in p for p in resto):
+        return True
+    import fnmatch
+    siguiente = os.path.relpath(carpeta, base).replace("\\", "/").split("/")[0]
+    return fnmatch.fnmatch(siguiente.lower(), resto[0].lower())
+
+
+def tratar_glob(entrada: dict, proyecto: str, cwd: str, cfg: dict) -> None:
+    raiz = absoluta(entrada.get("path") or cwd, cwd)
+    patron = str(entrada.get("pattern") or "")
+    if alcanza(raiz, patron, str(config.home())):
+        if not config.dentro_de(raiz, config.dir_cache(proyecto)):
+            denegar("La busqueda alcanzaria la carpeta privada del plugin "
+                    "(~/.anonimizador).")
+    for carpeta in config.carpetas_protegidas(proyecto, cfg):
+        if os.path.isdir(carpeta) and alcanza(raiz, patron, carpeta):
+            guion = str(RAIZ / "anonimizar.py").replace("\\", "/")
+            denegar(
+                f"Glob mostraria los nombres reales de los ficheros de la carpeta "
+                f"protegida '{os.path.basename(carpeta)}', y los nombres llevan datos "
+                f"personales. Para ver su contenido ejecuta, sola, esta orden:\n"
+                f'python "{guion}" --proyecto "{proyecto}" --listar "{carpeta}"\n'
+                f"Muestra los nombres con identificadores; usalos tal cual con Read "
+                f"o --preparar."
+            )
+    sys.exit(0)
+
+
+# --------------------------------------------------------------------------- #
 # Bash / PowerShell  (mejor esfuerzo: no se interpreta el lenguaje de la shell)
 # --------------------------------------------------------------------------- #
 
@@ -277,6 +331,8 @@ def main() -> None:
         tratar_escritura(entrada, proyecto, cwd, cfg)
     elif herramienta == "Grep":
         tratar_busqueda(entrada, proyecto, cwd, cfg)
+    elif herramienta == "Glob":
+        tratar_glob(entrada, proyecto, cwd, cfg)
     elif herramienta in ("Bash", "PowerShell"):
         tratar_orden(entrada, proyecto, cwd, cfg)
     sys.exit(0)

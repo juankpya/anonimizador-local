@@ -46,6 +46,11 @@ def main() -> None:
         f"({carpetas}): leelos directamente con Read usando su ruta original; el "
         f"plugin te entrega automaticamente la copia anonimizada. De las imagenes y "
         f"los PDF escaneados recibes el texto reconocido por OCR, no la imagen.",
+        f"- Para ver que hay en una carpeta protegida no uses Glob ni ls/dir (se "
+        f"deniegan: los nombres de fichero llevan datos personales). Ejecuta, sola:\n"
+        f'    python "{guion}" --proyecto "{carpeta}" --listar "<carpeta>"\n'
+        f"  Muestra los nombres con identificadores (Plan_PERSONA_1.docx); usalos "
+        f"tal cual con Read y --preparar, que encuentran el fichero real.",
         "- No abras esos documentos de ninguna otra forma (cat, type, pandoc, "
         "scripts, skills de docx/pdf/xlsx...): se denegara o se pedira "
         "confirmacion al usuario, porque le llegarian a Anthropic sin anonimizar.",

@@ -210,8 +210,12 @@ Más opciones en el [README](README.md#configuración).
   «redacta un correo para PERSONA_1», no «para María Fernández». Claude Code
   te avisa si detecta un NIF, IBAN, correo o teléfono en el mensaje; Claude
   Desktop no.
-- **No pongas datos personales en los nombres de fichero.** Claude ve el
-  nombre tal cual: mejor `cliente_042.pdf` que `Contrato Juan Pérez.pdf`.
+- **Mejor sin datos personales en los nombres de fichero.** Desde la 0.8,
+  al listar una carpeta Claude ve `Contrato_PERSONA_1.pdf` en lugar de
+  `Contrato_Juan_Pérez.pdf`, y puede pedirlo con ese nombre. Pero no es
+  infalible: un nombre de pila suelto o una fecha pueden escaparse, y en
+  Claude Code, fuera de las carpetas protegidas, Claude ve los nombres reales.
+  Lo más seguro sigue siendo `cliente_042.pdf`.
 - **No des confianza a carpetas enteras como «Documentos» o el disco C:.**
   El anonimizador ya rechaza las más amplias; elige carpetas de trabajo
   concretas.

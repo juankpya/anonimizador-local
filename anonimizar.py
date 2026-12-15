@@ -31,7 +31,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent
 sys.path.insert(0, str(RAIZ))
 
-from anonimizador import config  # noqa: E402
+from anonimizador import config, nombres  # noqa: E402
 from anonimizador.mapa import Mapa, hay_mapa  # noqa: E402
 
 EXT_REVELABLES = {".txt", ".md", ".json", ".xml", ".csv", ".log", ".yaml", ".yml",
@@ -60,7 +60,8 @@ def revelar(proyecto: str, ficheros: list[str]) -> int:
         destino = origen.with_name(f"{origen.stem}.revelado{origen.suffix}")
         destino.write_text(texto, encoding="utf-8")
         # Solo recuentos: esta salida puede acabar en el contexto de Claude.
-        print(f"{origen.name}: {cambios} identificador(es) restaurados -> {destino.name}")
+        print(f"{nombres.ocultar(origen.name, mapa)}: {cambios} identificador(es) "
+              f"restaurados -> {nombres.ocultar(destino.name, mapa)}")
     return estado
 
 
@@ -116,17 +117,50 @@ def preparar(proyecto: str, ficheros: list[str]) -> int:
     from anonimizador import tuberia
 
     cfg = config.cargar(proyecto)
+    mapa = Mapa(proyecto) if hay_mapa(proyecto) else None
     estado = 0
     for nombre in ficheros:
         try:
+            # Admite el nombre tal como lo muestra --listar (con identificadores).
+            if not os.path.exists(nombre):
+                nombre = nombres.resolver(nombre, mapa) or nombre
             if config.clasificar(nombre, proyecto, cfg) != config.ANONIMIZAR:
                 raise ValueError("no es un documento que el plugin anonimice")
             resultado = tuberia.procesar(proyecto, str(Path(nombre).resolve()), cfg)
             print(f"COPIA ANONIMIZADA: {resultado['salida']}  "
                   f"({resultado['entidades']} dato(s) sustituidos)")
         except Exception as exc:  # noqa: BLE001
-            print(f"ERROR: {type(exc).__name__}: {exc}")
+            print(f"ERROR: {type(exc).__name__}: {nombres.ocultar_ruta(str(exc), mapa)}")
             estado = 1
+    return estado
+
+
+def listar(proyecto: str, carpetas: list[str]) -> int:
+    """Lista carpetas con los datos personales de los nombres sustituidos. Es
+    lo que usa Claude en lugar de Glob o ls, que mostrarian los nombres
+    reales. Las rutas con identificadores valen para --preparar y para Read."""
+    codigo = _relanzar_en_entorno()
+    if codigo is not None:
+        return codigo
+    from anonimizador import tuberia
+
+    cfg = config.cargar(proyecto)
+    estado = 0
+    for carpeta in carpetas:
+        if not os.path.isdir(carpeta):
+            mapa = Mapa(proyecto) if hay_mapa(proyecto) else None
+            carpeta = nombres.resolver(carpeta, mapa) or carpeta
+        if not os.path.isdir(carpeta) or config.dentro_de(carpeta, config.home()):
+            print("ERROR: no es una carpeta que se pueda listar")
+            estado = 1
+            continue
+        entradas = tuberia.listar(proyecto, carpeta, cfg)
+        mapa = Mapa(proyecto)
+        print(f"{nombres.ocultar_ruta(str(Path(carpeta).resolve()), mapa)}:")
+        for _, visible in entradas:
+            print(f"  {visible}")
+        if not entradas:
+            print("  (vacia)")
     return estado
 
 
@@ -147,9 +181,11 @@ def anonimizar(proyecto: str, entrada: Path, salida: Path) -> int:
     print(f"Cargando el modelo {cfg['modelo']} ...")
     hechos = 0
     for fichero in ficheros:
+        # Los mensajes llevan el nombre oculto: Claude puede lanzar esta orden.
         sufijo = fichero.suffix.lower()
         if sufijo not in admitidas:
-            print(f"[omitido] {fichero.name}: formato no soportado")
+            print(f"[omitido] {nombres.ocultar(fichero.name, Mapa(proyecto))}: "
+                  f"formato no soportado")
             continue
         # "contrato.docx" -> "contrato.docx.md": conservar la extension de origen
         # evita que contrato.docx y contrato.pdf se pisen entre si.
@@ -159,14 +195,17 @@ def anonimizar(proyecto: str, entrada: Path, salida: Path) -> int:
             # anonimiza, y para eso hay que haber detectado antes las entidades.
             provisional = salida / f".{os.getpid()}.tmp"
             resultado = tuberia.procesar(proyecto, str(fichero), cfg, destino=provisional)
-            nombre = Mapa(proyecto).sustituir(fichero.stem) + extension
+            mapa = Mapa(proyecto)
+            nombre = nombres.ocultar(fichero.stem, mapa) + extension
             definitivo = salida / nombre
             os.replace(provisional, definitivo)
         except Exception as exc:  # noqa: BLE001
-            print(f"[ERROR] {fichero.name}: {exc}")
+            print(f"[ERROR] {nombres.ocultar(fichero.name, Mapa(proyecto))}: "
+                  f"{type(exc).__name__}")
             continue
         hechos += 1
-        print(f"{fichero.name} -> {definitivo}  ({resultado['entidades']} dato(s) sustituidos)")
+        print(f"{nombres.ocultar(fichero.name, mapa)} -> {definitivo}  "
+              f"({resultado['entidades']} dato(s) sustituidos)")
 
     print(f"\n{hechos}/{len(ficheros)} fichero(s) procesados.")
     print(f"Informes de deteccion (con datos reales): {config.dir_proyecto(proyecto) / 'detecciones'}")
@@ -218,6 +257,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--preparar", action="store_true",
                     help="Anonimiza en la cache e imprime la ruta de la copia "
                          "(lo usa el plugin de Claude Code)")
+    ap.add_argument("--listar", action="store_true",
+                    help="Lista carpetas con los datos personales de los nombres de "
+                         "fichero sustituidos (lo usa el plugin de Claude Code)")
     ap.add_argument("--estado", action="store_true", help="Muestra el estado del proyecto")
     ap.add_argument("--config-escritorio", action="store_true",
                     help="Imprime la configuracion del servidor MCP para Claude "
@@ -239,6 +281,8 @@ def main(argv: list[str] | None = None) -> int:
         return revelar(proyecto, args.entrada)
     if args.preparar:
         return preparar(proyecto, args.entrada)
+    if args.listar:
+        return listar(proyecto, args.entrada)
     if len(args.entrada) != 1:
         ap.error("indica un solo fichero o carpeta a anonimizar")
     entrada = Path(args.entrada[0])

@@ -45,7 +45,10 @@ def conocidos(prompt: str, proyecto: str, permitidos: set[str]) -> list[tuple[st
     if not hay_mapa(proyecto):
         return []
     salida = []
-    for literal, tipo in Mapa(proyecto).buscar_reales(prompt):
+    # Tambien en rutas y nombres de fichero, donde las palabras van unidas
+    # por "_" ("originales/Plan_Juan_Perez.docx").
+    texto = prompt + "\n" + prompt.replace("_", " ")
+    for literal, tipo in Mapa(proyecto).buscar_reales(texto):
         if literal.casefold() in permitidos or tipo == "LOCATION":
             continue
         if tipo == "PERSON" and len(literal.split()) < 2:

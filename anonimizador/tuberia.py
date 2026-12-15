@@ -17,7 +17,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import cache, config, conversion
+from . import cache, config, conversion, nombres
 from .mapa import Mapa
 from .motor import Detector, crear_analizador
 
@@ -58,6 +58,10 @@ def procesar(proyecto: str, fichero: str, cfg: dict | None = None,
     with mapa.bloqueo():
         detector = Detector(_obtener_analizador(cfg), mapa, cfg)
         detector.observar(texto)
+        # El nombre del fichero tambien: "Plan_Juan_Perez.docx" lleva el dato
+        # mas visible del documento, y quien lista la carpeta lo ve.
+        detector.observar(nombres.Ocultador(mapa).para_detector(origen.name),
+                          "nombre de fichero")
         mapa.guardar()
         limpio = mapa.sustituir(texto)
 
@@ -80,6 +84,31 @@ def procesar(proyecto: str, fichero: str, cfg: dict | None = None,
     if destino is None:
         return cache.anotar(proyecto, origen, cfg, unicas, convertido, ocr)
     return {"salida": str(salida), "entidades": unicas, "convertido": convertido, "ocr": ocr}
+
+
+def listar(proyecto: str, carpeta: str, cfg: dict | None = None) -> list[tuple[Path, str]]:
+    """Entradas de una carpeta: (ruta real, nombre a mostrar). En el nombre a
+    mostrar van sustituidos los datos personales ya conocidos y los que el
+    detector encuentra ahora en el (que quedan registrados en el mapa). Las
+    carpetas acaban en "/". Se omiten los ficheros con datos revelados y la
+    configuracion."""
+    cfg = cfg or config.cargar(proyecto)
+    entradas = []
+    for e in sorted(Path(carpeta).iterdir(), key=lambda p: p.name.lower()):
+        minus = e.name.lower()
+        if ".revelado." in minus or minus.endswith(".revelado") \
+                or minus == config.NOMBRE_CONFIG_PROYECTO:
+            continue
+        entradas.append(e)
+    mapa = Mapa(proyecto)
+    with mapa.bloqueo():
+        detector = Detector(_obtener_analizador(cfg), mapa, cfg)
+        for e in entradas:
+            detector.observar(nombres.Ocultador(mapa).para_detector(e.name),
+                              "nombre de fichero")
+        mapa.guardar()
+    ocultador = nombres.Ocultador(mapa)
+    return [(e, ocultador.nombre(e.name) + ("/" if e.is_dir() else "")) for e in entradas]
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -109,6 +109,19 @@ class A_Guardia(Base):
     def test_escribir_fichero_nuevo_pasa(self):
         self.assertEqual(self.guardia("Write", file_path=self.ruta("resumen.md")), {})
 
+    def test_glob_en_carpeta_protegida_denegado(self):
+        # Glob devuelve nombres de fichero, y los nombres llevan datos.
+        for entrada in ({"pattern": "originales/*"}, {"pattern": "**/*.txt"},
+                        {"pattern": "*", "path": self.ruta("originales")},
+                        {"pattern": self.ruta("originales").replace("\\", "/") + "/*.json"},
+                        {"pattern": "orig*/*"}, {"pattern": "**/*", "path": str(self.home)}):
+            salida = self.guardia("Glob", **entrada)
+            self.assertEqual(salida.get("permissionDecision"), "deny", entrada)
+            if entrada.get("path") != str(self.home):
+                self.assertIn("--listar", salida["permissionDecisionReason"])
+        for entrada in ({"pattern": "*.md"}, {"pattern": "otra/**/*"}):
+            self.assertEqual(self.guardia("Glob", **entrada), {}, entrada)
+
     def test_grep_sobre_protegida_denegado(self):
         self.assertEqual(self.guardia("Grep", pattern="NIF", path=str(self.proyecto))
                          .get("permissionDecision"), "deny")
@@ -182,6 +195,37 @@ class B_Lectura(Base):
             os.environ.pop("ANONIMIZADOR_HOME", None)
         personas = [r for p, r in mapa.reales.items() if mapa.tipos[p] == "PERSON"]
         self.assertEqual(len([r for r in personas if "maria fernandez" in r.lower()]), 1)
+
+    def test_42_nombres_de_fichero_en_claude_code(self):
+        # Un nombre que solo esta en el nombre del fichero: --listar lo oculta,
+        # y Read y --preparar aceptan el nombre oculto.
+        protegida = self.proyecto / "originales"
+        (protegida / "Ficha_Rosa_Quintana_Vidal.txt").write_text(
+            "Revision anual.", encoding="utf-8")
+        (protegida / "Rosa_Quintana_Vidal.docx").write_bytes(
+            (RAIZ / "ejemplos" / "contrato.docx").read_bytes())
+        p = subprocess.run([str(ENTORNO), str(RAIZ / "anonimizar.py"), "--proyecto",
+                            str(self.proyecto), "--listar", str(protegida)],
+                           capture_output=True, text=True, encoding="utf-8", env=self.env,
+                           timeout=300)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        for real in ("Rosa", "Quintana"):
+            self.assertNotIn(real, p.stdout)
+        oculto = next(l.strip() for l in p.stdout.splitlines() if l.strip().startswith("Ficha_"))
+        self.assertTrue(oculto.startswith("Ficha_PERSONA_"), oculto)
+        _, texto = self.leer("originales", oculto)
+        self.assertIn("Revision anual", texto)
+        docx = next(l.strip() for l in p.stdout.splitlines() if l.strip().endswith(".docx"))
+        p = subprocess.run([str(ENTORNO), str(RAIZ / "anonimizar.py"), "--proyecto",
+                            str(self.proyecto), "--preparar", str(protegida / docx)],
+                           capture_output=True, text=True, encoding="utf-8", env=self.env,
+                           timeout=300)
+        self.assertIn("COPIA ANONIMIZADA:", p.stdout, p.stdout + p.stderr)
+        self.assertNotIn("Rosa", p.stdout)
+        # Y el aviso de prompt reconoce el dato escrito como nombre de fichero.
+        salida = self.hook("prompt.py", {"hook_event_name": "UserPromptSubmit",
+                                         "prompt": "Lee originales/Rosa_Quintana_Vidal.docx"})
+        self.assertEqual(salida.get("decision"), "block")
 
     def test_41_mismo_dato_con_otros_separadores(self):
         from anonimizador.mapa import Mapa
@@ -459,14 +503,37 @@ class D_ServidorMCP(Base):
     def test_5_nombres_de_fichero(self):
         (self.proyecto / "Carta Maria Fernandez Lopez.txt").write_text(
             "Estimada Maria Fernandez Lopez:", encoding="utf-8")
+        # Con "_", con mayusculas pegadas, y con un nombre que el contenido no
+        # menciona: solo el detector, al listar, puede saber que es una persona.
+        (self.proyecto / "Plan_Maria_Fernandez_Lopez_2024.txt").write_text(
+            "Plan semanal.", encoding="utf-8")
+        (self.proyecto / "ReciboMariaFernandezLopez.txt").write_text("Recibo.", encoding="utf-8")
+        (self.proyecto / "Informe_Rosa_Quintana_Vidal.txt").write_text(
+            "Sin datos personales.", encoding="utf-8")
+        (self.proyecto / "Rosa Quintana Vidal").mkdir()
+        (self.proyecto / "Rosa Quintana Vidal" / "nota.txt").write_text("Nota.", encoding="utf-8")
         lista, error = self.usar("listar_carpeta")
         self.assertFalse(error, lista)
         self.sin_fugas(lista)
+        for real in ("Rosa", "Quintana", "Fernandez"):
+            self.assertNotIn(real, lista)
         self.assertNotIn(".revelado.", lista)
-        oculto = next(l.split("  (")[0] for l in lista.splitlines() if l.startswith("Carta "))
-        texto, error = self.usar("leer_documento", ruta=oculto)
+        lineas = [l.split("  (")[0] for l in lista.splitlines()]
+        self.assertIn("Plan_PERSONA_1_2024.txt", lineas)
+        for prefijo in ("Carta ", "Plan_", "Recibo", "Informe_"):
+            oculto = next(l for l in lineas if l.startswith(prefijo))
+            texto, error = self.usar("leer_documento", ruta=oculto)
+            self.assertFalse(error, (oculto, texto))
+            self.sin_fugas(texto)
+        carpeta = next(l for l in lineas if l.endswith("/") and "PERSONA_" in l)
+        sub, error = self.usar("listar_carpeta", ruta=carpeta.rstrip("/"))
+        self.assertFalse(error, sub)
+        self.assertIn("nota.txt", sub)
+        texto, error = self.usar("leer_documento", ruta=self.ruta(carpeta + "nota.txt"))
         self.assertFalse(error, texto)
-        self.sin_fugas(texto)
+        self.assertFalse(self.usar("listar_carpeta", ruta=str(self.proyecto))[1])
+        texto, _ = self.usar("estado")
+        self.assertNotIn("Rosa", texto)
 
     def test_6_revelar_y_estado(self):
         (self.proyecto / "informe.md").write_text("Titular: PERSONA_1.", encoding="utf-8")
@@ -482,7 +549,7 @@ class D_ServidorMCP(Base):
 
 
 @unittest.skipUnless(ENTORNO and Path(sys.executable).resolve() == Path(ENTORNO).resolve()
-                     or __import__("importlib").util.find_spec("presidio_analyzer"),
+                     or __import__("importlib.util").util.find_spec("presidio_analyzer"),
                      "ejecuta las pruebas con el Python del entorno para probar el detector")
 class G_MapaAntiguo(unittest.TestCase):
     """Un mapa de antes de la 0.7 con palabras comunes registradas como
