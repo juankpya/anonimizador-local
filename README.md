@@ -284,7 +284,7 @@ Léelos: un plugin de Claude Code no puede cerrar todas las vías.
   una de nacimiento reciente sin etiqueta (un bebé) puede escaparse. Desde la
   1.0, una palabra con mayúscula pegada a una persona ya conocida también se
   sustituye si forma parte del nombre: entre dos partes del nombre
-  («Ana Molero Ruiz»), delante de «Apellido, Nombre» («Molero Ruiz, Ana») o si
+  («Ana Pastor Ruiz»), delante de «Apellido, Nombre» («Pastor Ruiz, Ana») o si
   el modelo no la conoce como vocabulario («Zuriñe Ruiz»). Las palabras de
   documento («Informe», «Paciente», «Dra.») quedan fuera. La
   [batería de fugas](#batería-de-fugas) mide todo esto con documentos de prueba.

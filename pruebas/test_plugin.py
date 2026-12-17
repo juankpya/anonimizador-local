@@ -629,8 +629,8 @@ class G_MapaAntiguo(unittest.TestCase):
 
     def test_apellido_que_es_palabra_comun(self):
         """Primer uso real: con el nombre y el segundo apellido ya conocidos
-        por separado, el primer apellido, que es palabra comun ("Molero"), se
-        quedaba a la vista en "MOLERO X, Y" y en "Y MOLERO X - Informe.pdf"."""
+        por separado, el primer apellido, que es palabra comun ("Pastor"), se
+        quedaba a la vista en "PASTOR X, Y" y en "Y PASTOR X - Informe.pdf"."""
         from anonimizador import config as cfg_mod
         from anonimizador import nombres
         from anonimizador.mapa import Mapa

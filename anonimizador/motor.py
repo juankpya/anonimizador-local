@@ -144,7 +144,7 @@ _CONECTORES = {"de", "del", "la", "las", "los", "el", "y", "e", "i", "con", "al"
 _SIGLA = re.compile(r"[A-ZÁÉÍÓÚÑ]{2,}[a-záéíóúñ]{1,2}")
 
 # Palabras que pueden ir pegadas a un nombre sin formar parte de el
-# ("Informe Perez, Juan", "Dra. Ana Gil Molero").
+# ("Informe Perez, Juan", "Dra. Ana Gil Pastor").
 _NO_APELLIDO = {"informe", "plan", "planificacion", "planificación", "paciente", "cliente",
                 "clienta", "nombre", "apellidos", "apellido", "titular", "hola", "estimado",
                 "estimada", "querido", "querida", "atentamente", "firmado", "fdo", "att",
@@ -328,11 +328,11 @@ class Detector:
     # -- nombres -------------------------------------------------------------- #
 
     def _apellidos_sueltos(self, lineas: list[str], procedencia: str) -> None:
-        """Un apellido que tambien es palabra comun ("Molero", "Herrero") se
+        """Un apellido que tambien es palabra comun ("Pastor", "Herrero") se
         queda fuera del filtro de vocabulario y a la vista, aunque este junto
         a partes del nombre ya conocidas. Tres casos:
-          "Juan MOLERO Perez"  entre dos personas conocidas -> nombre completo;
-          "Molero Perez, Juan" delante de "Apellido, Nombre" -> los apellidos;
+          "Juan PASTOR Perez"  entre dos personas conocidas -> nombre completo;
+          "Pastor Perez, Juan" delante de "Apellido, Nombre" -> los apellidos;
           "Zuriñe Perez"       palabra que el modelo no conoce, pegada a una
                                persona conocida -> parte del nombre."""
         patron = self.mapa._compilar_sustituir()
