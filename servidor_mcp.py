@@ -101,7 +101,7 @@ def preguntar_instalacion() -> bool:
 
 def preguntar(texto: str) -> bool:
     """Ventana SI/NO del sistema, con NO por defecto y dos minutos de espera."""
-    titulo = "Anonimizador local"
+    titulo = "Maskdown"
     try:
         if os.name == "nt":
             import ctypes
@@ -377,6 +377,8 @@ class Servidor:
             raise Rechazo("El fichero no tiene texto reconocible (una foto, un logotipo "
                           "o un escaneado ilegible). Este servidor no entrega imagenes, "
                           "solo su texto.") from None
+        except conversion.Protegido as exc:
+            raise Rechazo(f"No se ha entregado ningun contenido: {exc}") from None
         texto = Path(resultado["salida"]).read_text(encoding="utf-8")
         desde = max(0, int(desde or 0))
         trozo = texto[desde:desde + TROZO]
@@ -458,7 +460,7 @@ class Servidor:
 
     def estado(self) -> str:
         cfg = self.cfg()
-        lineas = [f"Anonimizador local {__version__} (servidor MCP)",
+        lineas = [f"Maskdown {__version__} (servidor MCP)",
                   "Carpetas accesibles:"]
         lineas += [f"  - {self.ocultar(c)}" for c in self.carpetas] or ["  (ninguna todavia)"]
         lineas.append("Para cualquier otra carpeta se pide confirmacion al usuario en una "
@@ -553,7 +555,7 @@ HERRAMIENTAS = [
     },
     {
         "name": "estado",
-        "title": "Estado del anonimizador",
+        "title": "Estado de Maskdown",
         "description": "Carpetas accesibles, formatos admitidos y numero de identificadores.",
         "inputSchema": _esquema({}, []),
         "annotations": {"readOnlyHint": True, "openWorldHint": False},
@@ -580,7 +582,7 @@ def atender(servidor: Servidor, mensaje: dict) -> dict | None:
         return resultado({
             "protocolVersion": pedida if pedida in VERSIONES_MCP else VERSIONES_MCP[0],
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "anonimizador", "title": "Anonimizador local",
+            "serverInfo": {"name": "maskdown", "title": "Maskdown",
                            "version": __version__},
             "instructions": INSTRUCCIONES,
         })
@@ -638,7 +640,7 @@ def servir(servidor: Servidor) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Servidor MCP del anonimizador local.")
+    ap = argparse.ArgumentParser(description="Servidor MCP de Maskdown.")
     ap.add_argument("--carpeta", action="append", default=[],
                     help="Carpeta con acceso desde el principio, sin preguntar "
                          "(opcional, repetible). Para las demas se pide "

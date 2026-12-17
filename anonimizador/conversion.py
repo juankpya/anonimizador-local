@@ -21,10 +21,23 @@ CONFIANZA_MINIMA = 0.5
 MIN_CARACTERES_PAGINA = 25
 # Resolucion al convertir una pagina de PDF en imagen (2 = ~144 ppp).
 ESCALA_PDF = 2.0
+# Una imagen dentro de una pagina con texto se pasa por OCR si ocupa al menos
+# esta fraccion de la pagina (deja fuera logotipos e iconos).
+FRACCION_IMAGEN = 0.10
 
 
 class SinTexto(Exception):
     """El documento no contiene texto, ni extraible ni reconocible por OCR."""
+
+
+class Protegido(Exception):
+    """PDF con contrasena de apertura: no se puede leer, y por tanto tampoco
+    anonimizar. Nunca se entrega el original."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "el PDF esta protegido con contrasena y no se puede anonimizar. Abrelo con tu "
+            "lector de PDF, guarda una copia sin contrasena (o imprimelo a PDF) y pide esa copia.")
 
 
 # --------------------------------------------------------------------------- #
@@ -121,7 +134,12 @@ def _paginas_escaneadas(fichero: Path) -> tuple[list[int], int]:
     """Indices de las paginas sin capa de texto, y numero total de paginas."""
     import pypdfium2 as pdfium
 
-    pdf = pdfium.PdfDocument(str(fichero))
+    try:
+        pdf = pdfium.PdfDocument(str(fichero))
+    except pdfium.PdfiumError as exc:
+        if "password" in str(exc).lower():
+            raise Protegido() from None
+        raise
     try:
         vacias = []
         for i in range(len(pdf)):
@@ -149,16 +167,54 @@ def _ocr_paginas(fichero: Path, indices: list[int]) -> str:
         pdf.close()
 
 
+def _ocr_imagenes(fichero: Path, omitir: list[int]) -> str:
+    """Texto de las imagenes grandes de las paginas con texto: tablas pegadas
+    como imagen, graficas, capturas. La extraccion de texto no las ve."""
+    import pypdfium2 as pdfium
+    import pypdfium2.raw as raw
+
+    pdf = pdfium.PdfDocument(str(fichero))
+    try:
+        bloques = []
+        for i in range(len(pdf)):
+            if i in omitir:
+                continue
+            pagina = pdf[i]
+            ancho, alto = pagina.get_size()
+            n = 0
+            for objeto in pagina.get_objects(filter=[raw.FPDF_PAGEOBJ_IMAGE], max_depth=3):
+                izq, abajo, der, arriba = objeto.get_bounds()
+                if (der - izq) * (arriba - abajo) < FRACCION_IMAGEN * ancho * alto:
+                    continue  # logotipos, iconos, firmas pequenas
+                try:
+                    imagen = objeto.get_bitmap(render=True).to_pil().convert("RGB")
+                except Exception:  # noqa: BLE001 - una imagen ilegible no para el resto
+                    continue
+                texto = ocr_imagen(imagen)
+                if texto.strip():
+                    n += 1
+                    bloques.append(f"## Página {i + 1}, imagen {n}\n\n{texto}")
+        return "\n\n".join(bloques)
+    finally:
+        pdf.close()
+
+
 def _pdf(fichero: Path) -> tuple[str, bool]:
     escaneadas, total = _paginas_escaneadas(fichero)
     if total and len(escaneadas) == total:
         return _ocr_paginas(fichero, escaneadas), True
     texto = _markitdown(fichero)
+    ocr = False
     if escaneadas:  # documento mixto: paginas con texto y paginas escaneadas
         extra = _ocr_paginas(fichero, escaneadas)
         if extra:
-            return f"{texto}\n\n---\n\n# Páginas escaneadas (texto obtenido por OCR)\n\n{extra}", True
-    return texto, False
+            texto += f"\n\n---\n\n# Páginas escaneadas (texto obtenido por OCR)\n\n{extra}"
+            ocr = True
+    imagenes = _ocr_imagenes(fichero, escaneadas)
+    if imagenes:
+        texto += f"\n\n---\n\n# Imágenes dentro del PDF (texto obtenido por OCR)\n\n{imagenes}"
+        ocr = True
+    return texto, ocr
 
 
 # --------------------------------------------------------------------------- #

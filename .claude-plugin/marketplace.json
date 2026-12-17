@@ -1,14 +1,15 @@
 {
-  "name": "anonimizador-local",
-  "description": "Anonimización local de documentos para Claude Code",
+  "name": "maskdown",
+  "description": "Maskdown: anonimización local de documentos para Claude",
   "owner": {
-    "name": "juankpya"
+    "name": "juankpya",
+    "url": "https://github.com/juankpya"
   },
   "plugins": [
     {
-      "name": "anonimizador",
+      "name": "maskdown",
       "source": "./",
-      "description": "Anonimiza en local los documentos que lee Claude y revela los datos reales solo en tu pantalla."
+      "description": "Anonimiza en tu equipo los documentos que lee Claude y revela los datos reales solo en tu pantalla."
     }
   ]
 }

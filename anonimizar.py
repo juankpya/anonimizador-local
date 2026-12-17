@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Anonimizador local de documentos - uso desde la linea de comandos.
+"""Maskdown - anonimizado local de documentos desde la linea de comandos.
 
     python anonimizar.py contrato.docx            anonimiza un fichero
     python anonimizar.py carpeta/                 anonimiza una carpeta

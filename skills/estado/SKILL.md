@@ -1,6 +1,6 @@
 ---
 name: estado
-description: Muestra el estado del anonimizador en este proyecto (instalación, carpetas protegidas, número de datos en el mapa).
+description: Muestra el estado de Maskdown en este proyecto (instalación, carpetas protegidas, número de datos en el mapa).
 disable-model-invocation: true
 ---
 

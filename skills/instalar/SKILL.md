@@ -4,7 +4,7 @@ description: Instala las dependencias locales del anonimizador (Presidio, spaCy 
 disable-model-invocation: true
 ---
 
-Instala el entorno local del plugin anonimizador.
+Instala el entorno local del plugin Maskdown.
 
 1. Avisa al usuario de que este paso descarga alrededor de 1 GB (paquetes de
    Python y el modelo de lenguaje en español) y de que es el único momento en

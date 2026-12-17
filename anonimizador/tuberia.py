@@ -60,8 +60,7 @@ def procesar(proyecto: str, fichero: str, cfg: dict | None = None,
         detector.observar(texto)
         # El nombre del fichero tambien: "Plan_Juan_Perez.docx" lleva el dato
         # mas visible del documento, y quien lista la carpeta lo ve.
-        detector.observar(nombres.Ocultador(mapa).para_detector(origen.name),
-                          "nombre de fichero")
+        detector.observar_nombre(origen.name)
         mapa.guardar()
         limpio = mapa.sustituir(texto)
 
@@ -104,8 +103,7 @@ def listar(proyecto: str, carpeta: str, cfg: dict | None = None) -> list[tuple[P
     with mapa.bloqueo():
         detector = Detector(_obtener_analizador(cfg), mapa, cfg)
         for e in entradas:
-            detector.observar(nombres.Ocultador(mapa).para_detector(e.name),
-                              "nombre de fichero")
+            detector.observar_nombre(e.name)
         mapa.guardar()
     ocultador = nombres.Ocultador(mapa)
     return [(e, ocultador.nombre(e.name) + ("/" if e.is_dir() else "")) for e in entradas]

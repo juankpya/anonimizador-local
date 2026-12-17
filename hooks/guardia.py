@@ -48,7 +48,7 @@ def responder(decision: str | None = None, motivo: str = "", **extra) -> None:
 
 
 def denegar(motivo: str) -> None:
-    responder("deny", "[Anonimizador] " + motivo)
+    responder("deny", "[Maskdown] " + motivo)
 
 
 def absoluta(ruta: str, cwd: str) -> str:
@@ -70,7 +70,7 @@ def anonimizar(proyecto: str, fichero: str, cfg: dict) -> dict:
         denegar(
             "El plugin aun no esta instalado del todo: faltan las dependencias "
             "locales (Presidio, spaCy, MarkItDown). Pide al usuario que ejecute "
-            "/anonimizador:instalar. Hasta entonces este fichero no se puede leer."
+            "/maskdown:instalar. Hasta entonces este fichero no se puede leer."
         )
     entorno = dict(os.environ, PYTHONPATH=str(RAIZ), PYTHONIOENCODING="utf-8",
                    PYTHONUTF8="1")
@@ -108,7 +108,7 @@ def tratar_lectura(entrada: dict, proyecto: str, cwd: str, cfg: dict) -> None:
         # solo la cache de ESTE proyecto; la de otros sigue el cauce normal.
         if (config.dentro_de(ruta, config.dir_cache(proyecto))
                 and not ruta.endswith(".meta.json") and os.path.isfile(ruta)):
-            responder("allow", "[Anonimizador] Copia anonimizada de este proyecto.")
+            responder("allow", "[Maskdown] Copia anonimizada de este proyecto.")
         sys.exit(0)
     if veredicto == config.BLOQUEAR:
         denegar(
@@ -119,7 +119,7 @@ def tratar_lectura(entrada: dict, proyecto: str, cwd: str, cfg: dict) -> None:
     if veredicto == config.IMAGEN:
         if cfg.get("imagenes") == "bloquear":
             denegar("La configuracion bloquea la lectura de imagenes (no se pueden anonimizar).")
-        responder("ask", "[Anonimizador] Claude va a ver esta imagen tal cual, sin "
+        responder("ask", "[Maskdown] Claude va a ver esta imagen tal cual, sin "
                          "anonimizar. Si contiene datos personales, le llegarán. "
                          "¿Leerla igualmente?")
     if not os.path.isfile(ruta):
@@ -129,7 +129,7 @@ def tratar_lectura(entrada: dict, proyecto: str, cwd: str, cfg: dict) -> None:
     if resultado.get("sin_texto"):
         es_imagen = os.path.splitext(ruta)[1].lower() in config.EXT_IMAGEN
         if es_imagen and not config.en_protegida(ruta, proyecto, cfg):
-            responder("ask", "[Anonimizador] El OCR no ha encontrado texto en esta "
+            responder("ask", "[Maskdown] El OCR no ha encontrado texto en esta "
                              "imagen, así que no hay nada que anonimizar; Claude la "
                              "vería tal cual (por ejemplo, una foto). ¿Leerla igualmente?")
         denegar("No contiene texto que se pueda extraer ni reconocer por OCR, y esta "
@@ -174,7 +174,7 @@ def tratar_escritura(entrada: dict, proyecto: str, cwd: str, cfg: dict) -> None:
             "No se puede modificar un original protegido: solo conoces su version "
             "anonimizada. Escribe el resultado en un fichero nuevo fuera de las "
             "carpetas protegidas; el usuario puede restaurar los datos reales con "
-            "/anonimizador:revelar."
+            "/maskdown:revelar."
         )
     sys.exit(0)
 
@@ -306,7 +306,7 @@ def tratar_orden(entrada: dict, proyecto: str, cwd: str, cfg: dict) -> None:
                 config.clasificar(candidata, proyecto, cfg) == config.ANONIMIZAR:
             responder(
                 "ask",
-                f"[Anonimizador] Esta orden usa el documento "
+                f"[Maskdown] Esta orden usa el documento "
                 f"'{os.path.basename(candidata)}' directamente, sin pasar por el "
                 f"anonimizado. Si muestra su contenido, llegará a Claude tal cual. "
                 f"¿Ejecutarla igualmente?",
@@ -348,7 +348,7 @@ if __name__ == "__main__":
             "hookEventName": EVENTO,
             "permissionDecision": "deny",
             "permissionDecisionReason":
-                f"[Anonimizador] Error interno del hook ({type(exc).__name__}: {exc}). "
+                f"[Maskdown] Error interno del hook ({type(exc).__name__}: {exc}). "
                 f"Por seguridad se deniega la llamada.",
         }}, ensure_ascii=False))
         sys.exit(0)

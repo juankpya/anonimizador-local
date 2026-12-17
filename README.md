@@ -1,8 +1,11 @@
-# Anonimizador local
+# Maskdown
 
-Plugin de [Claude Code](https://code.claude.com), y servidor MCP para Claude
-Desktop, para trabajar con documentos de clientes sin enviar sus datos
-personales.
+**Usa Claude con documentos de clientes sin enviarle sus datos personales.**
+
+Maskdown (antes «Anonimizador local») es un plugin de
+[Claude Code](https://code.claude.com) y una extensión para Claude Desktop que
+convierte tus documentos a Markdown y enmascara sus datos personales en tu
+propio equipo, antes de que Claude los lea.
 
 Cuando Claude va a leer un documento, el plugin lo **convierte a Markdown y lo
 anonimiza en tu equipo**: los nombres, NIF, correos, teléfonos, IBAN… se
@@ -14,7 +17,7 @@ en tu pantalla**, de modo que tú lees «María Fernández» y Claude solo ha vi
 > **¿Solo quieres usarlo?** Empieza por la [guía de uso](GUIA.md): instalación
 > paso a paso, uso diario y problemas frecuentes.
 
-> **Estado: versión 0.9, alfa.** La detección es probabilística: reduce mucho
+> **Estado: versión 1.0.** La detección es probabilística: reduce mucho
 > la exposición de datos personales, pero **no garantiza** que no se escape
 > ninguno. Lee el apartado [Límites](#límites) antes de usarlo con datos reales.
 
@@ -44,9 +47,17 @@ detección (el instalador lo busca solo).
 Dentro de Claude Code:
 
 ```
-/plugin marketplace add juankpya/anonimizador-local
-/plugin install anonimizador@anonimizador-local
-/anonimizador:instalar
+/plugin marketplace add juankpya/maskdown
+/plugin install maskdown@maskdown
+/maskdown:instalar
+```
+
+**Si tenías instalada la versión anterior («anonimizador»)**, desinstálala
+primero; tus mapas y tus carpetas de confianza se conservan:
+
+```
+/plugin uninstall anonimizador@anonimizador-local
+/plugin marketplace remove anonimizador-local
 ```
 
 El último paso crea un entorno en `~/.anonimizador/venv` y descarga alrededor
@@ -69,11 +80,11 @@ Resume contrato.docx y dime qué plazos tiene
   copia con los datos reales:
 
   ```
-  /anonimizador:revelar informe.md
+  /maskdown:revelar informe.md
   ```
 
   Crea `informe.revelado.md`, que Claude no puede leer.
-- `/anonimizador:estado` muestra la configuración y cuántos datos hay en el mapa.
+- `/maskdown:estado` muestra la configuración y cuántos datos hay en el mapa.
 - Para saber qué hay en una carpeta protegida, Claude usa
   `anonimizar.py --listar`, que muestra los nombres de fichero con
   identificadores (`Plan_PERSONA_1.docx`). Glob sobre esas carpetas se deniega.
@@ -81,7 +92,7 @@ Resume contrato.docx y dime qué plazos tiene
 ### Cuando el plugin detiene un mensaje
 
 ```
-🔒 Anonimizador: mensaje NO enviado.
+🔒 Maskdown: mensaje NO enviado.
 Contiene datos que no se pueden anonimizar porque van en el propio mensaje:
   • NIF: 12…8Z
 Tú decides:
@@ -147,8 +158,8 @@ MCP con herramientas que Claude usa para leer los documentos ya anonimizados.
 
 ### Instalación como extensión (recomendada)
 
-1. Descarga `anonimizador-local-<versión>.mcpb` de la página de
-   [versiones publicadas](https://github.com/juankpya/anonimizador-local/releases)
+1. Descarga `maskdown-<versión>.mcpb` de la página de
+   [versiones publicadas](https://github.com/juankpya/maskdown/releases)
    o genéralo tú con `python mcpb/empaquetar.py` (queda en `dist/`).
 2. En Claude Desktop, abre **Ajustes → Extensiones**, arrastra el fichero a
    esa ventana y pulsa **Instalar**. Opcionalmente, elige carpetas con acceso
@@ -270,7 +281,12 @@ Léelos: un plugin de Claude Code no puede cerrar todas las vías.
   cualquier fecha completa de hace 14 años o más, aunque vaya sin etiqueta. Las
   fechas recientes (visitas, planes, facturas) siguen visibles; una fecha
   antigua que no es de nacimiento (la de una escritura) también se sustituye, y
-  una de nacimiento reciente sin etiqueta (un bebé) puede escaparse. La
+  una de nacimiento reciente sin etiqueta (un bebé) puede escaparse. Desde la
+  1.0, una palabra con mayúscula pegada a una persona ya conocida también se
+  sustituye si forma parte del nombre: entre dos partes del nombre
+  («Ana Molero Ruiz»), delante de «Apellido, Nombre» («Molero Ruiz, Ana») o si
+  el modelo no la conoce como vocabulario («Zuriñe Ruiz»). Las palabras de
+  documento («Informe», «Paciente», «Dra.») quedan fuera. La
   [batería de fugas](#batería-de-fugas) mide todo esto con documentos de prueba.
 - **Lo que escribes o pegas en el mensaje no se anonimiza**, solo se avisa. Y el
   aviso solo reconoce NIF/NIE, IBAN, tarjetas, correos, teléfonos y nombres
@@ -300,8 +316,14 @@ Léelos: un plugin de Claude Code no puede cerrar todas las vías.
   `1234567BZ` donde ponía `12345678Z`, el detector ya no lo reconoce como NIF y
   pasa sin anonimizar. Ocurre sobre todo con fotos torcidas, borrosas, de baja
   resolución o manuscritas. El OCR tampoco conserva tablas ni maquetación, y
-  Claude no ve gráficos, firmas ni sellos. Las imágenes incrustadas dentro de
-  un Word o de un PDF con texto no se leen.
+  Claude no ve gráficos, firmas ni sellos. Desde la 1.0, las imágenes grandes
+  (al menos el 10 % de la página) dentro de un PDF con texto, como tablas
+  pegadas como imagen o gráficas, se pasan por OCR y se añaden al final de la
+  copia; las de un Word todavía no se leen.
+- **PDF con contraseña de apertura**: no se pueden leer ni anonimizar, así que
+  Claude recibe un rechazo, nunca el original. Guarda una copia sin contraseña.
+  Los PDF cifrados solo con restricciones (de impresión o de copia) se leen con
+  normalidad.
 - **Con `imagenes: "ocr"` Claude nunca ve la imagen**, solo su texto. Si
   necesitas que vea capturas de pantalla o diseños, usa `permitir` o
   `preguntar` en ese proyecto.
@@ -377,10 +399,32 @@ palabras normales que desaparecen por exceso de celo. Los ficheros de
 `casos/` sirven además para probar el plugin a mano en Claude Code o Claude
 Desktop.
 
+## Qué ejecuta, qué envía y qué descarga
+
+- **Ejecuta** Python en tu equipo: los hooks (solo biblioteca estándar) y, en
+  un entorno virtual propio (`~/.anonimizador/venv`), el motor de detección,
+  conversión y OCR.
+- **Descarga** solo durante la instalación (`/maskdown:instalar`,
+  `instalar.py` o la ventana de la extensión): las dependencias de
+  `requirements.txt` desde PyPI, el modelo de español de spaCy y los modelos
+  de OCR de RapidOCR.
+- **No envía nada** a ningún servicio. No hay telemetría ni llamadas de red
+  durante el uso; lo único que sale de tu equipo es lo que Claude ya recibe:
+  la copia con identificadores.
+
+## Aviso al instalar la extensión en Claude Desktop
+
+Al instalar el `.mcpb`, Claude Desktop avisa de que la extensión no está
+verificada: el paquete no lleva firma y no viene del directorio de Anthropic.
+Es el aviso habitual para cualquier extensión instalada a mano, y el directorio
+ya no admite extensiones `.mcpb` sueltas, solo plugins. Puedes comprobar que el paquete es el publicado
+comparando su SHA-256 con el de la página de la versión.
+
 ## Hoja de ruta
 
-- Firmar la extensión `.mcpb` y publicarla en cada versión.
-- Anonimizar nombres de fichero, cifrar el mapa, revelar ficheros `.docx`.
+- Firmar el `.mcpb` con un certificado de firma de código.
+- Enviar el plugin al directorio de plugins de Anthropic.
+- Leer las imágenes incrustadas en Word, cifrar el mapa, revelar ficheros `.docx`.
 
 ## Licencia
 

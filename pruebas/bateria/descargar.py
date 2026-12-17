@@ -24,7 +24,7 @@ from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 DESTINO = AQUI / "externos"
-AGENTE = "anonimizador-local-bateria/1.0 (pruebas de OCR con documentos specimen)"
+AGENTE = "maskdown-bateria/1.0 (pruebas de OCR con documentos specimen)"
 
 FICHEROS = [
     {

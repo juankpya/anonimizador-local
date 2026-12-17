@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Empaqueta el servidor MCP como extension de Claude Desktop (.mcpb).
 
-    python mcpb/empaquetar.py            -> dist/anonimizador-local-<version>.mcpb
+    python mcpb/empaquetar.py            -> dist/maskdown-<version>.mcpb
 
 Un .mcpb es un ZIP con manifest.json en la raiz
 (https://github.com/modelcontextprotocol/mcpb). El paquete lleva solo el
@@ -32,7 +32,7 @@ sys.path.insert(0, str(RAIZ))
 from anonimizador import __version__  # noqa: E402
 from servidor_mcp import HERRAMIENTAS  # noqa: E402
 
-REPOSITORIO = "https://github.com/juankpya/anonimizador-local"
+REPOSITORIO = "https://github.com/juankpya/maskdown"
 
 # (origen relativo a la raiz del repositorio, ruta dentro del paquete)
 FICHEROS = [
@@ -63,8 +63,8 @@ No adjuntes ni pegues documentos en el chat: llegan sin anonimizar. Guia: \
 def manifiesto() -> dict:
     return {
         "manifest_version": "0.3",
-        "name": "anonimizador-local",
-        "display_name": "Anonimizador local",
+        "name": "maskdown",
+        "display_name": "Maskdown",
         "version": __version__,
         "description": "Anonimiza en tu equipo los documentos (Word, PDF, Excel, "
                        "texto e imagenes) antes de que Claude los lea.",
@@ -113,7 +113,7 @@ def manifiesto() -> dict:
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     salida = (Path(argv[0]).resolve() if argv
-              else RAIZ / "dist" / f"anonimizador-local-{__version__}.mcpb")
+              else RAIZ / "dist" / f"maskdown-{__version__}.mcpb")
     salida.parent.mkdir(parents=True, exist_ok=True)
     datos = manifiesto()
     contenido: list[tuple[Path, str]] = [(RAIZ / o, d) for o, d in FICHEROS]

@@ -664,6 +664,18 @@ def generar() -> list[dict]:
     caso("13_expediente_mixto.pdf", "PDF mixto: página 1 con texto, página 2 escaneada",
          "\n".join(lineas_contrato() + lineas_ficha()), ocr=True)
 
+    # Pagina con texto y una tabla pegada como imagen (primer uso real: la
+    # tabla de alimentos de un plan nutricional se perdia).
+    tabla = ["Tabla de alimentos", f"Paciente: {M['nombre']}", f"Teléfono: {M['movil']}",
+             "Garbanzos cocidos 150 g", "Quinoa 80 g", "Merluza al horno 120 g"]
+    imagen_tabla = pagina(tabla, tam=34, alto=900).resize((1240, 900))
+    escribir_pdf(CASOS / "15_pdf_tabla_en_imagen.pdf",
+                 [[("img", jpeg(imagen_tabla, 85), 1240, 900)]
+                  + pdf_lineas(["Plan semanal", "Revisión del plan de comidas de la semana.",
+                                "Ver la tabla de alimentos adjunta."], y0=200)])
+    caso("15_pdf_tabla_en_imagen.pdf", "PDF con texto y una tabla pegada como imagen",
+         "\n".join(tabla), ocr=True, extra_quedar=["Garbanzos", "Quinoa", "Merluza"])
+
     paginas = [pagina(lineas_contrato()[:6]), pagina(lineas_contrato()[6:]), pagina(lineas_ficha())]
     paginas = [escaner_sucio(p).convert("L") for p in paginas]
     paginas[0].save(CASOS / "14_escaneado_3_paginas.pdf", save_all=True,

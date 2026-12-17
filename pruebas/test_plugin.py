@@ -373,6 +373,24 @@ class B_Lectura(Base):
         self.assertIn("FECHA_", texto)
         self.assertIn("TELEFONO_", texto)
 
+    def test_99_pdf_cifrados(self):
+        """Un PDF cifrado solo con restricciones se lee anonimizado; uno con
+        contrasena de apertura se deniega con un mensaje claro, nunca se
+        entrega el original."""
+        from pruebas import pdf_cifrado
+        lineas = ["Contrato de arrendamiento", "Arrendataria: María Fernández López",
+                  "NIF: 12345678Z", "Correo: maria.fernandez@example.com"]
+        protegida = self.proyecto / "originales"
+        (protegida / "restringido.pdf").write_bytes(pdf_cifrado.crear(lineas))
+        (protegida / "con_clave.pdf").write_bytes(pdf_cifrado.crear(lineas, usuario="abrir123"))
+        _, texto = self.leer("originales", "restringido.pdf")
+        self.assertIn("PERSONA_", texto)
+        self.assertNotIn("Fernández", texto)
+        self.assertNotIn("12345678Z", texto)
+        salida = self.guardia("Read", file_path=self.ruta("originales", "con_clave.pdf"))
+        self.assertEqual(salida.get("permissionDecision"), "deny", salida)
+        self.assertIn("contrasena", salida["permissionDecisionReason"])
+
     def test_96_ocr_imagen_girada(self):
         from PIL import Image
         imagen = Image.open(self.proyecto / "contrato_foto.png").rotate(90, expand=True)
@@ -602,6 +620,45 @@ class G_MapaAntiguo(unittest.TestCase):
                 self.assertEqual(mapa.revelar(ids[comun])[0], comun)  # se sigue revelando
             for dato in ("Lucía Martín", "Luz", "Calle del Almendro"):
                 self.assertNotIn(dato, texto)
+        finally:
+            if anterior is None:
+                os.environ.pop("ANONIMIZADOR_HOME", None)
+            else:
+                os.environ["ANONIMIZADOR_HOME"] = anterior
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_apellido_que_es_palabra_comun(self):
+        """Primer uso real: con el nombre y el segundo apellido ya conocidos
+        por separado, el primer apellido, que es palabra comun ("Molero"), se
+        quedaba a la vista en "MOLERO X, Y" y en "Y MOLERO X - Informe.pdf"."""
+        from anonimizador import config as cfg_mod
+        from anonimizador import nombres
+        from anonimizador.mapa import Mapa
+        from anonimizador.motor import Detector, crear_analizador
+        tmp = Path(tempfile.mkdtemp(prefix="anonimizador-mapa-"))
+        anterior = os.environ.get("ANONIMIZADOR_HOME")
+        os.environ["ANONIMIZADOR_HOME"] = str(tmp / "home")
+        try:
+            mapa = Mapa(tmp / "proyecto")
+            for t in ("Ibarguren", "Itziar"):
+                mapa.registrar(t, "PERSON")
+            cfg = cfg_mod.cargar(str(tmp))
+            det = Detector(crear_analizador("es", cfg["modelo"]), mapa, cfg)
+            texto = ("| Paciente | HERRERO IBARGUREN, ITZIAR |\n"
+                     "Informe Ibarguren, Itziar: sin cambios.\n"
+                     "El herrero del pueblo forja hierro.\n"
+                     "Dietista-nutricionista colegiada Zuriñe Ibarguren y equipo.\n")
+            det.observar(texto)
+            fichero = "ITZIAR HERRERO IBARGUREN - Informe del 10-02-2026.pdf"
+            det.observar_nombre(fichero)
+            limpio = mapa.sustituir(texto)
+            for real in ("HERRERO", "IBARGUREN", "ITZIAR", "Ibarguren", "Itziar", "Zuriñe"):
+                self.assertNotIn(real, limpio)
+            self.assertIn("Informe PERSONA_", limpio)          # "Informe" no es apellido
+            self.assertIn("El herrero del pueblo", limpio)     # la palabra comun, si
+            oculto = nombres.ocultar(fichero, mapa)
+            self.assertNotIn("HERRERO", oculto.upper())
+            self.assertTrue(oculto.startswith("PERSONA_"), oculto)
         finally:
             if anterior is None:
                 os.environ.pop("ANONIMIZADOR_HOME", None)

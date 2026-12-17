@@ -121,7 +121,7 @@ def main() -> None:
     if len(avisos) > 12:
         lista += f"\n  • … y {len(avisos) - 12} más"
     motivo = (
-        "🔒 Anonimizador: mensaje NO enviado.\n"
+        "🔒 Maskdown: mensaje NO enviado.\n"
         "Contiene datos que no se pueden anonimizar porque van en el propio "
         "mensaje (solo se anonimizan los ficheros que lee Claude):\n"
         f"{lista}\n\n"

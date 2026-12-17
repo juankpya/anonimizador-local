@@ -35,7 +35,7 @@ def main() -> None:
     orden = f'python "{guion}" --proyecto "{carpeta}" --preparar "<ruta del documento>"'
 
     lineas = [
-        "Plugin «anonimizador» activo. Reglas para esta sesion:",
+        "Plugin «Maskdown» activo. Reglas para esta sesion:",
         f"- Documentos {', '.join(binarios)}: la herramienta Read no puede abrirlos. "
         f"Para leer uno ejecuta EXACTAMENTE esta orden, sola, sin encadenar nada "
         f"(esta autorizada, no pide permiso):\n    {orden}\n"
@@ -61,7 +61,7 @@ def main() -> None:
         "los identificadores al mostrar tus respuestas. No hace falta que le "
         "expliques los identificadores salvo que pregunte.",
         "- Los ficheros que escribas contendran identificadores. El usuario puede "
-        "restaurar los datos reales con /anonimizador:revelar <fichero>.",
+        "restaurar los datos reales con /maskdown:revelar <fichero>.",
         "- De ~/.anonimizador solo puedes leer las copias anonimizadas (las rutas "
         "«COPIA ANONIMIZADA» de su subcarpeta cache, autorizadas sin pedir "
         "permiso); el resto contiene datos reales. No leas ficheros '.revelado.' "
@@ -72,13 +72,13 @@ def main() -> None:
 
     if config.python_del_entorno() is None:
         salida["systemMessage"] = (
-            "Anonimizador: faltan las dependencias locales. Ejecuta "
-            "/anonimizador:instalar (una sola vez, descarga ~1 GB). Hasta entonces "
+            "Maskdown: faltan las dependencias locales. Ejecuta "
+            "/maskdown:instalar (una sola vez, descarga ~1 GB). Hasta entonces "
             "los documentos protegidos no se podrán leer."
         )
         salida["hookSpecificOutput"]["additionalContext"] += (
             "\n- AVISO: el plugin no esta instalado del todo. Si el usuario pide "
-            "leer un documento, indicale que ejecute /anonimizador:instalar."
+            "leer un documento, indicale que ejecute /maskdown:instalar."
         )
     print(json.dumps(salida, ensure_ascii=False))
     sys.exit(0)

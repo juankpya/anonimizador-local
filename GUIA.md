@@ -1,6 +1,6 @@
 # Guía de uso
 
-Esta guía explica, paso a paso, cómo instalar y usar el Anonimizador local
+Esta guía explica, paso a paso, cómo instalar y usar Maskdown (antes «Anonimizador local»)
 para trabajar con Claude sobre documentos de clientes sin que los datos
 personales salgan de tu equipo. Los detalles técnicos están en el
 [README](README.md).
@@ -35,7 +35,7 @@ Funciona en los dos, pero de forma distinta:
 | Cómo se instala | Como plugin, con tres órdenes | Como extensión: arrastras un fichero `.mcpb` a Ajustes → Extensiones |
 | Qué ves en las respuestas | **Los datos reales** | Los identificadores (`PERSONA_1`) |
 | Si adjuntas o pegas un documento | Te avisa y detiene el mensaje | No se entera |
-| Resultado con datos reales | `/anonimizador:revelar fichero` | Pides a Claude que lo guarde y abres el `.revelado.md` |
+| Resultado con datos reales | `/maskdown:revelar fichero` | Pides a Claude que lo guarde y abres el `.revelado.md` |
 
 Si puedes elegir, **Claude Code protege más**. El chat web de claude.ai no es
 compatible.
@@ -52,30 +52,41 @@ compatible.
 1. Abre Claude Code y escribe, una por una:
 
    ```
-   /plugin marketplace add juankpya/anonimizador-local
-   /plugin install anonimizador@anonimizador-local
+   /plugin marketplace add juankpya/maskdown
+   /plugin install maskdown@maskdown
    ```
 
 2. Cierra y vuelve a abrir Claude Code.
 3. Instala el motor (tarda unos minutos):
 
    ```
-   /anonimizador:instalar
+   /maskdown:instalar
    ```
 
 4. Comprueba que todo está bien:
 
    ```
-   /anonimizador:estado
+   /maskdown:estado
    ```
 
 **Para actualizar** a una versión nueva: `/plugin marketplace update
-anonimizador-local` y vuelve a abrir Claude Code.
+maskdown` y vuelve a abrir Claude Code.
+
+**Si tenías la versión anterior («anonimizador»)**, quítala antes de instalar
+Maskdown; tus mapas y tus carpetas de confianza se conservan:
+
+```
+/plugin uninstall anonimizador@anonimizador-local
+/plugin marketplace remove anonimizador-local
+```
 
 ## Instalación en Claude Desktop
 
-1. Descarga el fichero `anonimizador-local-<versión>.mcpb` de la página de
-   [versiones publicadas](https://github.com/juankpya/anonimizador-local/releases).
+Si tenías la extensión «Anonimizador local», desinstálala en **Ajustes →
+Extensiones** antes de instalar Maskdown. El motor ya descargado se reutiliza.
+
+1. Descarga el fichero `maskdown-<versión>.mcpb` de la página de
+   [versiones publicadas](https://github.com/juankpya/maskdown/releases).
 2. En Claude Desktop, abre **Ajustes → Extensiones**, arrastra el fichero a
    esa ventana y pulsa **Instalar**. El doble clic sobre el fichero solo
    funciona en algunas instalaciones (en la de Microsoft Store, no).
@@ -84,7 +95,7 @@ anonimizador-local` y vuelve a abrir Claude Code.
 4. Pide a Claude que lea un documento. **La primera vez** aparece una ventana
    preguntando si instalar el motor de detección: pulsa **Sí**. Descarga
    alrededor de 1 GB y tarda de 5 a 15 minutos; puedes preguntar a Claude
-   «¿cómo va la instalación del anonimizador?».
+   «¿cómo va la instalación de Maskdown?».
 5. Cuando Claude te diga que ha terminado, **reinicia Claude Desktop**. Ya
    está listo.
 
@@ -98,7 +109,7 @@ Solo si no puedes usar la extensión.
 1. Descarga el proyecto en una carpeta que no vayas a mover. Con git:
 
    ```bash
-   git clone https://github.com/juankpya/anonimizador-local.git
+   git clone https://github.com/juankpya/maskdown.git
    ```
 
    O desde GitHub: botón **Code → Download ZIP** y descomprímelo.
@@ -161,7 +172,7 @@ Claude escribe un fichero (un informe, una carta), contendrá identificadores;
 para una copia con los datos reales:
 
 ```
-/anonimizador:revelar informe.md
+/maskdown:revelar informe.md
 ```
 
 Se crea `informe.revelado.md` junto al original.
@@ -241,6 +252,10 @@ Ten en cuenta también:
   de hace 14 años o más); las recientes, como las de visitas o facturas, se
   quedan. Por eso una fecha antigua de otro tipo también se sustituye, y la de
   nacimiento de un niño sin etiqueta puede escaparse.
+- **PDF con contraseña:** si el PDF pide contraseña para abrirse, Claude no lo
+  puede leer. Ábrelo tú, guarda una copia sin contraseña y pide esa copia.
+- **Tablas y gráficas pegadas como imagen en un PDF:** se leen por OCR y
+  aparecen al final de la copia, sin la maquetación original.
 - **Erratas del OCR:** en fotos borrosas, torcidas o manuscritas, el OCR puede
   leer mal un dato; si lo deforma, quizá no se reconozca.
 
@@ -248,8 +263,8 @@ Ten en cuenta también:
 
 | Problema | Solución |
 |---|---|
-| `/anonimizador:instalar` dice que no encuentra Python | Instala Python 3.10–3.13 y marca «Add to PATH»; vuelve a abrir Claude Code |
-| Claude dice que no puede leer el documento | Es intencionado si el anonimizado falla: el original nunca se envía. Ejecuta `/anonimizador:estado` y revisa la instalación |
+| `/maskdown:instalar` dice que no encuentra Python | Instala Python 3.10–3.13 y marca «Add to PATH»; vuelve a abrir Claude Code |
+| Claude dice que no puede leer el documento | Es intencionado si el anonimizado falla: el original nunca se envía. Ejecuta `/maskdown:estado` y revisa la instalación |
 | En Claude Code aparece una orden `anonimizar.py --preparar` | Es el paso normal para Word y Excel: prepara la copia anonimizada antes de que Claude la lea |
 | La extensión no arranca o dice que falta Python | Instala Python 3.10–3.13 marcando «Add to PATH» y reinicia Claude Desktop |
 | La instalación del motor falló | Claude te mostrará las últimas líneas del registro (`~/.anonimizador/instalacion.log`). Lo habitual es que falte un Python 3.10–3.13; corrígelo y pide de nuevo la lectura |

@@ -143,6 +143,14 @@ _CONECTORES = {"de", "del", "la", "las", "los", "el", "y", "e", "i", "con", "al"
 # ("McDonald", "DeLuca") no encajan: llevan minuscula entre las mayusculas.
 _SIGLA = re.compile(r"[A-ZÁÉÍÓÚÑ]{2,}[a-záéíóúñ]{1,2}")
 
+# Palabras que pueden ir pegadas a un nombre sin formar parte de el
+# ("Informe Perez, Juan", "Dra. Ana Gil Molero").
+_NO_APELLIDO = {"informe", "plan", "planificacion", "planificación", "paciente", "cliente",
+                "clienta", "nombre", "apellidos", "apellido", "titular", "hola", "estimado",
+                "estimada", "querido", "querida", "atentamente", "firmado", "fdo", "att",
+                "sr", "sra", "srta", "dr", "dra", "don", "doña", "dña", "consulta", "visita",
+                "dietista", "nutricionista", "doctor", "doctora", "factura", "contrato", "recibo"}
+
 # Zona de lectura mecanica (MRZ) de pasaportes y documentos de identidad.
 _MRZ = re.compile(r"^[A-Z0-9<]{28,44}$")
 
@@ -308,8 +316,58 @@ class Detector:
         self._formularios(lineas, procedencia)
         self._mrz(lineas, procedencia)
         self._fechas_nacimiento(lineas, procedencia)
+        self._apellidos_sueltos(lineas, procedencia)
+
+    def observar_nombre(self, nombre: str) -> None:
+        """Nombre de fichero o carpeta: el detector lo ve con espacios y sin los
+        datos ya conocidos; despues se buscan apellidos sueltos entre ellos."""
+        from . import nombres
+        self.observar(nombres.Ocultador(self.mapa).para_detector(nombre), "nombre de fichero")
+        self._apellidos_sueltos([nombres.espaciado(nombre)], "nombre de fichero")
 
     # -- nombres -------------------------------------------------------------- #
+
+    def _apellidos_sueltos(self, lineas: list[str], procedencia: str) -> None:
+        """Un apellido que tambien es palabra comun ("Molero", "Herrero") se
+        queda fuera del filtro de vocabulario y a la vista, aunque este junto
+        a partes del nombre ya conocidas. Tres casos:
+          "Juan MOLERO Perez"  entre dos personas conocidas -> nombre completo;
+          "Molero Perez, Juan" delante de "Apellido, Nombre" -> los apellidos;
+          "Zuriñe Perez"       palabra que el modelo no conoce, pegada a una
+                               persona conocida -> parte del nombre."""
+        patron = self.mapa._compilar_sustituir()
+        if patron is None:
+            return
+
+        def apellido(palabra: str) -> bool:
+            return (palabra[:1].isupper() and palabra.casefold() not in _NO_APELLIDO
+                    and palabra.upper() not in _OTRAS_ETIQUETAS)
+
+        def desconocida(palabra: str) -> bool:
+            # Un nombre de pila o apellido que el modelo no conoce como
+            # vocabulario ("Itxaso", "Iñigo") junto a una persona conocida.
+            return (apellido(palabra) and self.vectores is not None
+                    and not self._palabra_comun(palabra) and not palabra.isupper())
+
+        for linea in lineas:
+            personas = [(m.start(), m.end()) for m in patron.finditer(linea)
+                        if self.mapa.tipos.get(self.mapa.claves.get(clave(m.group(0)))) == "PERSON"]
+            for a, b in personas:
+                antes = re.search(r"(?<![\w@.])([^\W\d_]{3,})[ \t]+$", linea[:a])
+                if antes and desconocida(antes.group(1)):
+                    self._registrar(linea[antes.start(1):b], "PERSON", 0.5, procedencia)
+                despues = re.match(r"[ \t]+([^\W\d_]{3,})(?![\w@])", linea[b:])
+                if despues and desconocida(despues.group(1)):
+                    self._registrar(linea[a:b + despues.end(1)], "PERSON", 0.5, procedencia)
+            for (a1, b1), (a2, b2) in zip(personas, personas[1:]):
+                hueco = linea[b1:a2]
+                m = re.fullmatch(r"[ \t_\-]+([^\W\d_]{3,})[ \t_\-]+", hueco)
+                if m and apellido(m.group(1)):
+                    self._registrar(linea[a1:b2], "PERSON", 0.6, procedencia)
+                elif re.fullmatch(r"[ \t]*,[ \t]*", hueco):
+                    antes = re.search(r"([^\W\d_]{3,})[ \t]+$", linea[:a1])
+                    if antes and apellido(antes.group(1)):
+                        self._registrar(linea[antes.start(1):b1], "PERSON", 0.6, procedencia)
 
     def _nombre(self, linea: str, r, procedencia: str) -> None:
         literal = linea[r.start:r.end]
